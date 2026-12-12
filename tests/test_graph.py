@@ -1,0 +1,54 @@
+import httpx
+import pytest
+
+from gateway.graph import GraphError, GraphReader
+
+
+class FakeTokenProvider:
+    def get_token(self) -> str:
+        return "tok"
+
+
+def _reader(handler):
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return GraphReader(FakeTokenProvider(), "quotes@dialcleaning.onmicrosoft.com", client)
+
+
+def test_latest_message_request_and_parse():
+    seen = []
+    message = {
+        "subject": "Quote request",
+        "from": {"emailAddress": {"name": "Ana", "address": "ana@example.com"}},
+        "receivedDateTime": "2026-12-12T10:00:00Z",
+    }
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"value": [message]})
+
+    assert _reader(handler).latest_message() == message
+
+    request = seen[0]
+    assert request.method == "GET"
+    assert request.url.host == "graph.microsoft.com"
+    assert request.url.path == "/v1.0/users/quotes@dialcleaning.onmicrosoft.com/messages"
+    assert dict(request.url.params) == {
+        "$top": "1",
+        "$orderby": "receivedDateTime desc",
+        "$select": "subject,from,receivedDateTime",
+    }
+    assert request.headers["Authorization"] == "Bearer tok"
+
+
+def test_empty_mailbox_returns_none():
+    assert _reader(lambda request: httpx.Response(200, json={"value": []})).latest_message() is None
+
+
+def test_error_includes_status_and_code_only():
+    def handler(request):
+        return httpx.Response(403, json={"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}})
+
+    with pytest.raises(GraphError) as exc:
+        _reader(handler).latest_message()
+    assert str(exc.value) == "403 ErrorAccessDenied: Access is denied."
+    assert "tok" not in str(exc.value)
