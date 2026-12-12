@@ -1,0 +1,7 @@
+TENANT_ID = "726b0d21-235a-401b-99ad-3184c04386e7"
+CLIENT_ID = "b2fb5490-38d0-455f-8b02-bd67effef61d"
+KEY_VAULT_URL = "https://kv-dial-nhi-2612.vault.azure.net"
+KEY_NAME = "nhi-dial-inbox-agent"
+KEY_VERSION = "02d6b77d274544f6ba75911f4d9f813c"
+CERT_THUMBPRINT = "F9F03FBD1AE6777F2325ADE1921C0DC850AB22D9"
+MAILBOX = "quotes@dialcleaning.onmicrosoft.com"
