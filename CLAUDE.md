@@ -8,10 +8,21 @@ Proyecto de portafolio: automatización con IA + identidad no humana.
 
 ## Arquitectura (objetivo)
 - Homelab TR-Main (Ubuntu + Docker): n8n, Postgres, Mailpit
-- TR-Main registrado en Azure Arc: su managed identity lee secretos de Key Vault
-- Entra ID: app registration por agente con app roles mínimos (sin Mail.Send)
+- TR-Main registrado en Azure Arc (managed identity)
+- Key Vault: las NHI se autentican con un certificado cuya llave privada no es exportable; el gateway firma la client assertion con la operación sign de Key Vault. Los tokens de Monday y Slack son secretos de Key Vault leídos en runtime y guardados solo en memoria.
+- Entra ID: un app registration por NHI.
+  - NHI 1: cero permisos de Graph en Entra; su único acceso a buzones es Application Mail.Read vía Exchange RBAC for Applications, con scope al buzón compartido quotes@.
+  - NHI 2: permisos de aplicación de Graph con scope por una Administrative Unit.
+- quotes@ es un buzón compartido sin licencia y sin inicio de sesión. Setup en `infra/exchange-rbac.ps1`.
 - SaaS: LLM API (Claude), Monday.com (tareas), Slack (aprobaciones)
 - v0.2: agent-gateway propio entre n8n y las herramientas (valida token, roles, idempotencia, auditoría)
+
+## Modelo de seguridad
+Detalle en [docs/security-model.md](docs/security-model.md).
+1. Linux: solo `svc-dial-agent` puede usar la managed identity de Arc.
+2. Azure: Key Vault da acceso solo a la managed identity de TR-Main.
+3. Entra/Exchange: mínimo privilegio por NHI.
+4. Gateway: política aplicada en código.
 
 ## Versiones
 - v0.1: correo → dedupe → clasificar → tarea → borrador → aprobación en Slack → envío → auditoría
