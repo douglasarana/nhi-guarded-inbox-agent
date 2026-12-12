@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import pytest
+
+from gateway.config import FIELDS, ConfigError, load_settings
+
+REPO_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
+
+
+def test_loads_repo_config():
+    settings = load_settings(REPO_CONFIG, environ={})
+    assert settings.tenant_id == "726b0d21-235a-401b-99ad-3184c04386e7"
+    assert settings.mailbox == "quotes@dialcleaning.onmicrosoft.com"
+    assert settings.key_id == (
+        "https://kv-dial-nhi-2612.vault.azure.net/keys/nhi-dial-inbox-agent/02d6b77d274544f6ba75911f4d9f813c"
+    )
+
+
+def test_env_overrides_file():
+    settings = load_settings(REPO_CONFIG, environ={"MAILBOX": "other@example.com"})
+    assert settings.mailbox == "other@example.com"
+    assert settings.client_id == "b2fb5490-38d0-455f-8b02-bd67effef61d"
+
+
+def test_path_from_gateway_config_env():
+    settings = load_settings(environ={"GATEWAY_CONFIG": str(REPO_CONFIG)})
+    assert settings.key_name == "nhi-dial-inbox-agent"
+
+
+def test_env_only(tmp_path, monkeypatch):
+    monkeypatch.setattr("gateway.config.DEFAULT_PATH", tmp_path / "absent.toml")
+    env = {name: f"value-{name}" for name in FIELDS}
+    settings = load_settings(environ=env)
+    assert settings.tenant_id == "value-TENANT_ID"
+
+
+def test_missing_values(tmp_path):
+    partial = tmp_path / "config.toml"
+    partial.write_text('TENANT_ID = "t"\nCLIENT_ID = "c"\n')
+    with pytest.raises(ConfigError) as exc:
+        load_settings(partial, environ={})
+    assert "KEY_VERSION" in str(exc.value)
+    assert "TENANT_ID" not in str(exc.value)
+
+
+def test_explicit_path_not_found(tmp_path):
+    with pytest.raises(ConfigError):
+        load_settings(tmp_path / "absent.toml", environ={})
