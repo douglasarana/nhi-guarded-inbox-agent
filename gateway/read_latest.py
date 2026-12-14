@@ -33,7 +33,7 @@ def main() -> int:
             tokens = GraphTokenProvider(settings, signer)
             with httpx.Client(timeout=30) as client:
                 message = GraphReader(tokens, settings.mailbox, client).latest_message()
-    except (ConfigError, TokenError, GraphError) as exc:
+    except (ConfigError, TokenError, GraphError, OSError) as exc:
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     except AzureError as exc:
