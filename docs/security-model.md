@@ -18,3 +18,17 @@ Four independent layers. Each one stops a different attack, so a single failure 
 ## Verified
 
 On 2026-12-11, `Test-ServicePrincipalAuthorization` for NHI 1 returned `InScope: True` for `quotes@` and `InScope: False` for an admin mailbox.
+
+On 2026-12-14, with `python -m gateway.read_latest` deployed per [deploy.md](deploy.md):
+
+| Test | Run as | Result |
+|------|--------|--------|
+| End to end | `svc-dial-agent`, `MAILBOX=quotes@` | Latest message printed. Arc managed identity, Key Vault sign, client assertion, Entra token for NHI 1 and Graph read all worked with no secret on disk. |
+| Layer 1 | Admin user without `himds` | `PermissionError` reading `/var/opt/azcmagent/tokens/*.key`. No token is issued. |
+| Layer 3 | `svc-dial-agent`, `MAILBOX=hr@` | `403 ErrorAccessDenied`. `Test-ServicePrincipalAuthorization` returns `InScope: False` for `hr@`. |
+
+`hr@` is a shared mailbox reserved for NHI 2, so this also shows isolation between NHIs.
+
+## Assumptions
+
+- Anyone with sudo on TR-Main can run commands as `svc-dial-agent`. Root is trusted; the boundary of layer 1 is who has sudo. `claude` has none.
