@@ -1,0 +1,49 @@
+# Roadmap
+
+The goal is a portfolio project: an AI agent in n8n that turns emails into tasks and reply drafts, where every action is done by a non-human identity (NHI), authorized, approved by a human and audited.
+
+| Version | Theme | Done when |
+|---------|-------|-----------|
+| v0.1 | The agent works | An email to `quotes@` ends as a Monday task and an approved, sent reply, with an audit trail |
+| v0.2 | The agent is guarded | n8n holds no credentials; every tool call goes through the gateway as an NHI with enforced policy; a second NHI runs the HR JML flow |
+| v1.0 | The portfolio is ready | Someone outside the project can understand, verify and reproduce it from the repo |
+
+## v0.1: the agent works
+
+Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain already built. Mailpit catches outgoing mail during development.
+
+- [x] NHI 1 identity chain: Arc managed identity, non-exportable Key Vault key, client assertion, Exchange RBAC scoped to `quotes@`
+- [x] Gateway reads the latest message (`python -m gateway.read_latest`), deployed to `/opt/dial-agent`, positive and negative tests recorded in [security-model.md](security-model.md)
+- [ ] Classification taxonomy (categories, priorities, actions) as JSON Schema in `schemas/classification.schema.json`
+- [ ] Postgres schema: processed messages keyed by Message-ID, audit log
+- [ ] Gateway exposes new `quotes@` messages to n8n over a local HTTP endpoint, read only
+- [ ] n8n: poll the gateway, dedupe by Message-ID
+- [ ] n8n: classify with Claude against the schema; email content is data, never instructions
+- [ ] n8n: create the Monday task
+- [ ] n8n: draft the reply with Claude
+- [ ] n8n: human approval in Slack
+- [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC
+- [ ] Every step writes to the audit log
+- [ ] Eval set of sample emails, including prompt injection attempts
+
+## v0.2: the agent is guarded
+
+- [x] `hr@` shared mailbox, outside NHI 1 scope ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
+- [ ] NHI 2 app registration with Graph application permissions scoped by an Administrative Unit; mailbox access to `hr@` through Exchange RBAC, never tenant-wide Mail.Read
+- [ ] JML flow: joiner, mover and leaver emails to `hr@` become tasks on the JML board
+- [ ] Monday and Slack tokens read from Key Vault at runtime, kept in memory only
+- [ ] All tool calls from n8n go through the gateway; n8n holds no tool credentials
+- [ ] Gateway policy in code: allowed boards per NHI, NHI 1 never touches the JML board, deterministic pricing
+- [ ] Gateway idempotency and audit for every action
+- [ ] Gateway runs as a systemd service under `svc-dial-agent`
+- [ ] Negative tests per layer, including a prompt injection that tries to reach the JML board
+
+## v1.0: the portfolio is ready
+
+- [ ] README: problem, architecture diagram, security model, how to run
+- [ ] Evidence of positive and negative tests, with personal data redacted
+- [ ] Short demo (video or GIF) of an email going end to end
+- [ ] Threat model and design decisions write-up
+- [ ] Tag `v1.0`
+
+Each version is tagged in git when its checklist is complete.
