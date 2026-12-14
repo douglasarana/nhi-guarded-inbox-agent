@@ -12,11 +12,11 @@ All commands below need sudo and are run by an admin, not by `claude`.
 
 ## 1. Copy reviewed code
 
-Export only the tracked files of the reviewed commit, so nothing local (`.venv`, caches, `.env`) is copied.
+Export only the tracked files of the reviewed commit, so nothing local (`.venv`, caches, `.env`) is copied. The repo lives in `claude`'s home, which the admin cannot read, so `git` runs as `claude` and `tar` runs as root.
 
 ```bash
 sudo install -d -o root -g root -m 755 /opt/dial-agent
-git -C /home/claude/projects/nhi-guarded-inbox-agent archive <commit> gateway requirements.txt config.toml | sudo tar -x -C /opt/dial-agent --no-same-owner
+sudo -u claude git -C /home/claude/projects/nhi-guarded-inbox-agent archive <commit> gateway requirements.txt config.toml | sudo tar -x -C /opt/dial-agent --no-same-owner
 sudo chown -R root:root /opt/dial-agent
 sudo chmod -R u=rwX,go=rX /opt/dial-agent
 ```
