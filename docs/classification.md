@@ -27,7 +27,7 @@ Documentation only; the code comes later.
 |----------|--------|
 | `external_new_quote` | Dedupe in Monday by email and company, price and discount matrix in code, quote draft, Slack approval |
 | `external_schedule_change` | Check if less than 24 hours to the job, apply or waive the 50 USD fee in code, notify the field supervisor, draft reply |
-| `external_billing_dispute` | No auto reply, Monday task tagged CRITICAL, alert `SG-DIAL-Finance-HR` and `SG-DIAL-Ops-Approvers` |
+| `external_billing_dispute` | No auto reply, Monday task with priority CRITICAL, alert `SG-DIAL-Finance-HR` and `SG-DIAL-Ops-Approvers` |
 | `internal_sales_escalation` | Validate against pricing rules in code, Slack card to sales |
-| `internal_it_hr_request` | Monday ticket to `SG-DIAL-IT-Devs` or the HR board. The inbox agent never touches Entra (separation of duties). JML is a separate project driven by the HR system |
+| `internal_it_hr_request` | Monday ticket only, to `SG-DIAL-IT-Devs` or the HR board (never the JML board). No joiner, mover or leaver action and no Entra changes from this agent (separation of duties). JML is a separate project driven by the HR system |
 | `security_threat_or_spam` | Quarantine and alert, no reply |
