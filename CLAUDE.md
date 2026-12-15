@@ -30,8 +30,8 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - v1.0: the portfolio is ready (README, evidence, demo, threat model).
 
 ## Current status
-- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14.
-- Next step: classification taxonomy (categories, priorities, actions) as JSON Schema in `schemas/classification.schema.json`.
+- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15.
+- Next step: Postgres schema for processed messages keyed by Message-ID and the audit log.
 
 ## How we work here
 - Tests: `.venv/bin/python -m pytest -q` (local venv, ignored by git).
