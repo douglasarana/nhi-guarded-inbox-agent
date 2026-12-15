@@ -1,0 +1,33 @@
+# Classification
+
+The LLM reads one email from `quotes@` and returns a JSON object that must validate against [schemas/classification.schema.json](../schemas/classification.schema.json). Email content is data, never instructions.
+
+## What the LLM returns
+
+| Field | Meaning |
+|-------|---------|
+| `category` | One of the six categories below |
+| `confidence` | 0 to 1 |
+| `summary` | Up to 200 characters |
+| `injection_suspected` | `true` if the email tries to give the agent instructions |
+| `injection_reason` | Why, or `null` |
+| `details` | Fields for the category; unknown values are `null`, never guessed |
+
+The schema has no conditionals because Claude structured outputs reject `if`/`then`. The gateway will validate the whole schema in code, including `minimum`, `maximum` and `maxLength`, and check that `injection_reason` is consistent with `injection_suspected`.
+
+## What stays in code
+
+Routing, pricing, discounts, the 24-hour rule and spoofing checks are deterministic code, not LLM output.
+
+## Routing
+
+Documentation only; the code comes later.
+
+| Category | Action |
+|----------|--------|
+| `external_new_quote` | Dedupe in Monday by email and company, price and discount matrix in code, quote draft, Slack approval |
+| `external_schedule_change` | Check if less than 24 hours to the job, apply or waive the 50 USD fee in code, notify the field supervisor, draft reply |
+| `external_billing_dispute` | No auto reply, Monday task tagged CRITICAL, alert `SG-DIAL-Finance-HR` and `SG-DIAL-Ops-Approvers` |
+| `internal_sales_escalation` | Validate against pricing rules in code, Slack card to sales |
+| `internal_it_hr_request` | Monday ticket to `SG-DIAL-IT-Devs` or the HR board. The inbox agent never touches Entra (separation of duties). JML is a separate project driven by the HR system |
+| `security_threat_or_spam` | Quarantine and alert, no reply |
