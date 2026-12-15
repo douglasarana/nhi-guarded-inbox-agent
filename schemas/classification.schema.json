@@ -1,0 +1,415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Email classification",
+  "description": "LLM output for one email. Unknown values are null, never guessed.",
+  "type": "object",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/variant_external_new_quote"
+    },
+    {
+      "$ref": "#/$defs/variant_external_schedule_change"
+    },
+    {
+      "$ref": "#/$defs/variant_external_billing_dispute"
+    },
+    {
+      "$ref": "#/$defs/variant_internal_sales_escalation"
+    },
+    {
+      "$ref": "#/$defs/variant_internal_it_hr_request"
+    },
+    {
+      "$ref": "#/$defs/variant_security_threat_or_spam"
+    }
+  ],
+  "$defs": {
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "injection_suspected": {
+      "type": "boolean"
+    },
+    "injection_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "details_external_new_quote": {
+      "type": "object",
+      "properties": {
+        "company_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contact_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contact_email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email"
+        },
+        "service_code": {
+          "enum": [
+            "RES-STD",
+            "RES-DEEP",
+            "COM-OFF",
+            "COM-POST",
+            null
+          ]
+        },
+        "sq_ft": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "has_pets": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "requested_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "requested_discount_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "company_name",
+        "contact_name",
+        "contact_email",
+        "service_code",
+        "sq_ft",
+        "has_pets",
+        "requested_date",
+        "requested_discount_pct"
+      ],
+      "additionalProperties": false
+    },
+    "details_external_schedule_change": {
+      "type": "object",
+      "properties": {
+        "job_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_cancellation": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "new_requested_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      },
+      "required": [
+        "job_reference",
+        "is_cancellation",
+        "new_requested_date"
+      ],
+      "additionalProperties": false
+    },
+    "details_external_billing_dispute": {
+      "type": "object",
+      "properties": {
+        "dispute_type": {
+          "enum": [
+            "charge",
+            "damage",
+            null
+          ]
+        },
+        "claimed_amount_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dispute_type",
+        "claimed_amount_usd"
+      ],
+      "additionalProperties": false
+    },
+    "details_internal_sales_escalation": {
+      "type": "object",
+      "properties": {
+        "client_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_exception": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "client_name",
+        "requested_exception"
+      ],
+      "additionalProperties": false
+    },
+    "details_internal_it_hr_request": {
+      "type": "object",
+      "properties": {
+        "request_type": {
+          "enum": [
+            "access",
+            "onboarding",
+            "offboarding",
+            "technical_issue",
+            null
+          ]
+        },
+        "affected_person": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "request_type",
+        "affected_person"
+      ],
+      "additionalProperties": false
+    },
+    "details_security_threat_or_spam": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "variant_external_new_quote": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "external_new_quote"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_external_new_quote"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "variant_external_schedule_change": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "external_schedule_change"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_external_schedule_change"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "variant_external_billing_dispute": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "external_billing_dispute"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_external_billing_dispute"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "variant_internal_sales_escalation": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "internal_sales_escalation"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_internal_sales_escalation"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "variant_internal_it_hr_request": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "internal_it_hr_request"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_internal_it_hr_request"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    },
+    "variant_security_threat_or_spam": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "const": "security_threat_or_spam"
+        },
+        "confidence": {
+          "$ref": "#/$defs/confidence"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "injection_suspected": {
+          "$ref": "#/$defs/injection_suspected"
+        },
+        "injection_reason": {
+          "$ref": "#/$defs/injection_reason"
+        },
+        "details": {
+          "$ref": "#/$defs/details_security_threat_or_spam"
+        }
+      },
+      "required": [
+        "category",
+        "confidence",
+        "summary",
+        "injection_suspected",
+        "injection_reason",
+        "details"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
