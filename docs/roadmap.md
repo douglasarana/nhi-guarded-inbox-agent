@@ -10,7 +10,7 @@ The goal is a portfolio project: an AI agent in n8n that turns emails into tasks
 
 ## v0.1: the agent works
 
-Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain already built. Mailpit catches outgoing mail during development.
+Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain already built. Mailpit catches outgoing mail, for development and evaluation only.
 
 - [x] NHI 1 identity chain: Arc managed identity, non-exportable Key Vault key, client assertion, Exchange RBAC scoped to `quotes@`
 - [x] Gateway reads the latest message (`python -m gateway.read_latest`), deployed to `/opt/dial-agent`, positive and negative tests recorded in [security-model.md](security-model.md)

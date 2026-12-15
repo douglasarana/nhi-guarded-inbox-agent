@@ -6,11 +6,12 @@ Every action is identified (NHI), authorized, approved by a human and audited.
 Portfolio project: AI automation + non-human identity.
 
 ## Architecture
-- Homelab TR-Main (Ubuntu + Docker): n8n, Postgres, Mailpit (catches outgoing mail in development).
+- Homelab TR-Main (Ubuntu + Docker): n8n, Postgres, Mailpit (catches outgoing mail; development and evaluation only).
+- Tenant domain: `dialcleaning.onmicrosoft.com`.
 - TR-Main is registered in Azure Arc (managed identity). Only `svc-dial-agent` (sole member of `himds`) can use it.
 - Key Vault: NHIs authenticate with a certificate whose private key is non-exportable; the gateway signs the client assertion with the Key Vault sign operation. Monday and Slack tokens will be Key Vault secrets read at runtime and kept in memory only.
 - Entra ID: one app registration per NHI.
-  - NHI 1 (quotes): zero Graph permissions in Entra; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox (`infra/exchange-rbac.ps1`).
+  - NHI 1 (quotes): reads `quotes@` through Microsoft Graph. Zero Graph permissions in Entra; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox (`infra/exchange-rbac.ps1`).
   - NHI 2 (HR JML): Graph application permissions scoped by an Administrative Unit; `hr@` shared mailbox (`infra/exchange-hr-mailbox.ps1`).
 - SaaS: Claude API, Monday.com (tasks), Slack (approvals).
 - Gateway (`gateway/`, Python): the only door from n8n to the tools. Today it only reads `quotes@` as NHI 1.
