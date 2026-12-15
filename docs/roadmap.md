@@ -5,7 +5,7 @@ The goal is a portfolio project: an AI agent in n8n that turns emails into tasks
 | Version | Theme | Done when |
 |---------|-------|-----------|
 | v0.1 | The agent works | An email to `quotes@` ends as a Monday task and an approved, sent reply, with an audit trail |
-| v0.2 | The agent is guarded | n8n holds no credentials; every tool call goes through the gateway as an NHI with enforced policy; a second NHI runs the HR JML flow |
+| v0.2 | The agent is guarded | n8n holds no credentials; every tool call goes through the gateway as an NHI with enforced policy |
 | v1.0 | The portfolio is ready | Someone outside the project can understand, verify and reproduce it from the repo |
 
 ## v0.1: the agent works
@@ -28,9 +28,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 
 ## v0.2: the agent is guarded
 
-- [x] `hr@` shared mailbox, outside NHI 1 scope ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
-- [ ] NHI 2 app registration with Graph application permissions scoped by an Administrative Unit; mailbox access to `hr@` through Exchange RBAC, never tenant-wide Mail.Read
-- [ ] JML flow: joiner, mover and leaver emails to `hr@` become tasks on the JML board
+- [x] `hr@` shared mailbox outside NHI 1 scope, target of negative tests; JML itself is a separate project ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
 - [ ] Monday and Slack tokens read from Key Vault at runtime, kept in memory only
 - [ ] All tool calls from n8n go through the gateway; n8n holds no tool credentials
 - [ ] Gateway policy in code: allowed boards per NHI, NHI 1 never touches the JML board, deterministic pricing

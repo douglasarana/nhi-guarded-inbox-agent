@@ -12,7 +12,7 @@ Portfolio project: AI automation + non-human identity.
 - Key Vault: NHIs authenticate with a certificate whose private key is non-exportable; the gateway signs the client assertion with the Key Vault sign operation. Monday and Slack tokens will be Key Vault secrets read at runtime and kept in memory only.
 - Entra ID: one app registration per NHI.
   - NHI 1 (quotes): reads `quotes@` through Microsoft Graph. Zero Graph permissions in Entra; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox (`infra/exchange-rbac.ps1`).
-  - NHI 2 (HR JML): Graph application permissions scoped by an Administrative Unit; `hr@` shared mailbox (`infra/exchange-hr-mailbox.ps1`).
+- Out of scope: JML (joiner, mover, leaver) is a separate project driven by the HR system. This agent never touches Entra. `hr@` exists here only as a mailbox outside NHI 1 scope, used in negative tests (`infra/exchange-hr-mailbox.ps1`).
 - SaaS: Claude API, Monday.com (tasks), Slack (approvals).
 - Gateway (`gateway/`, Python): the only door from n8n to the tools. Today it only reads `quotes@` as NHI 1.
 
@@ -26,7 +26,7 @@ Details and evidence in [docs/security-model.md](docs/security-model.md).
 ## Versions
 Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - v0.1: the agent works (`quotes@` via gateway → dedupe → classify → task → draft → Slack approval → send → audit).
-- v0.2: the agent is guarded (n8n holds no credentials, everything goes through the gateway, NHI 2 runs the JML flow).
+- v0.2: the agent is guarded (n8n holds no credentials, everything goes through the gateway).
 - v1.0: the portfolio is ready (README, evidence, demo, threat model).
 
 ## Current status
