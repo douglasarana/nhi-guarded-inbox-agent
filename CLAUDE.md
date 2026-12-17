@@ -31,7 +31,7 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - v1.0: the portfolio is ready (README, evidence, demo, threat model).
 
 ## Current status
-- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, coded on 2026-12-17; real run on TR-Main pending.
+- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, deployed and verified on TR-Main on 2026-12-17, with negative tests in [docs/security-model.md](docs/security-model.md).
 - Next step: Postgres schema for processed messages keyed by Message-ID and the audit log.
 
 ## How we work here
