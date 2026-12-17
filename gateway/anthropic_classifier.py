@@ -23,7 +23,7 @@ class AnthropicClassifier:
         self._model = model
         self._validator = OutputValidator(schema)
         self._output_config = {
-            "format": {"type": "json_schema", "schema": transform_schema(schema)},
+            "format": {"type": "json_schema", "schema": api_schema(schema)},
             "effort": EFFORT,
         }
 
@@ -58,6 +58,21 @@ class AnthropicClassifier:
         except ValueError:
             return ["(root): output is not valid JSON"]
         return self._validator.validate(output)
+
+
+def api_schema(schema: dict) -> dict:
+    defs = schema.get("$defs", {})
+
+    def inline(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return inline(defs[node["$ref"].removeprefix("#/$defs/")])
+            return {key: inline(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [inline(item) for item in node]
+        return node
+
+    return transform_schema({"anyOf": inline(schema["anyOf"])})
 
 
 def render_email(email: dict, nonce: str) -> str:

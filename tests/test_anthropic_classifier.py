@@ -109,6 +109,11 @@ def test_email_is_wrapped_in_nonce_delimiters():
 def test_schema_sent_to_api_drops_unsupported_constraints():
     classifier, messages = make([response(VALID)])
     classifier.classify(EMAIL)
-    sent = json.dumps(messages.calls[0]["output_config"]["format"]["schema"])
+    schema = messages.calls[0]["output_config"]["format"]["schema"]
+    assert list(schema) == ["anyOf"]
+    assert len(schema["anyOf"]) == 6
+    sent = json.dumps(schema)
     assert '"minimum"' not in sent
     assert '"maxLength"' not in sent
+    assert "$ref" not in sent
+    assert "$defs" not in sent
