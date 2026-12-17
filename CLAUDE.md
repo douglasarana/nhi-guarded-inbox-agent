@@ -14,7 +14,8 @@ Portfolio project: AI automation + non-human identity.
   - NHI 1 (quotes): reads `quotes@` through Microsoft Graph. Zero Graph permissions in Entra; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox (`infra/exchange-rbac.ps1`).
 - Out of scope: JML (joiner, mover, leaver) is a separate project driven by the HR system. This agent never touches Entra. `hr@` exists here only as a mailbox outside NHI 1 scope, used in negative tests (`infra/exchange-hr-mailbox.ps1`).
 - SaaS: Claude API, Monday.com (tasks), Slack (approvals).
-- Gateway (`gateway/`, Python): the only door from n8n to the tools. Today it only reads `quotes@` as NHI 1.
+- Gateway (`gateway/`, Python): the only door from n8n to the tools. Today it reads `quotes@` as NHI 1 and classifies the latest message with Claude, logging only.
+- Claude API: no API key. Workload Identity Federation exchanges an Entra token from the Arc managed identity (audience in `config.toml`, `[classifier]`) for a short-lived Anthropic token. The gateway refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set.
 
 ## Security model
 Details and evidence in [docs/security-model.md](docs/security-model.md).
@@ -30,7 +31,7 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - v1.0: the portfolio is ready (README, evidence, demo, threat model).
 
 ## Current status
-- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15.
+- v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, coded on 2026-12-17; real run on TR-Main pending.
 - Next step: Postgres schema for processed messages keyed by Message-ID and the audit log.
 
 ## How we work here

@@ -15,6 +15,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] NHI 1 identity chain: Arc managed identity, non-exportable Key Vault key, client assertion, Exchange RBAC scoped to `quotes@`
 - [x] Gateway reads the latest message (`python -m gateway.read_latest`), deployed to `/opt/dial-agent`, positive and negative tests recorded in [security-model.md](security-model.md)
 - [x] Classification taxonomy: LLM output as JSON Schema in `schemas/classification.schema.json`, routing table in [classification.md](classification.md)
+- [x] Gateway classifier: `Classifier` interface, `AnthropicClassifier` over Workload Identity Federation, schema validated in code, `python -m gateway.classify_latest` logs category and confidence only
 - [ ] Postgres schema: processed messages keyed by Message-ID, audit log
 - [ ] Gateway exposes new `quotes@` messages to n8n over a local HTTP endpoint, read only
 - [ ] n8n: poll the gateway, dedupe by Message-ID
