@@ -14,6 +14,15 @@ FIELDS = (
     "CERT_THUMBPRINT",
     "MAILBOX",
 )
+CLASSIFIER_FIELDS = (
+    "provider",
+    "model",
+    "audience",
+    "federation_rule_id",
+    "service_account_id",
+    "organization_id",
+)
+FORBIDDEN_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
 class ConfigError(Exception):
@@ -35,18 +44,49 @@ class Settings:
         return f"{self.key_vault_url.rstrip('/')}/keys/{self.key_name}/{self.key_version}"
 
 
-def load_settings(path: str | Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:
-    env = os.environ if environ is None else environ
+@dataclass(frozen=True)
+class ClassifierSettings:
+    provider: str
+    model: str
+    audience: str
+    federation_rule_id: str
+    service_account_id: str
+    organization_id: str
+
+
+def _read_config(path: str | Path | None, env: Mapping[str, str]) -> dict:
     explicit = path or env.get("GATEWAY_CONFIG")
     config_path = Path(explicit) if explicit else DEFAULT_PATH
-    data: dict = {}
     if config_path.is_file():
         with config_path.open("rb") as f:
-            data = tomllib.load(f)
-    elif explicit:
+            return tomllib.load(f)
+    if explicit:
         raise ConfigError(f"Config file not found: {config_path}")
+    return {}
+
+
+def load_settings(path: str | Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:
+    env = os.environ if environ is None else environ
+    data = _read_config(path, env)
     values = {name: str(env.get(name) or data.get(name) or "").strip() for name in FIELDS}
     missing = [name for name, value in values.items() if not value]
     if missing:
         raise ConfigError(f"Missing config values: {', '.join(missing)}")
     return Settings(**{name.lower(): value for name, value in values.items()})
+
+
+def load_classifier_settings(
+    path: str | Path | None = None, environ: Mapping[str, str] | None = None
+) -> ClassifierSettings:
+    env = os.environ if environ is None else environ
+    present = [name for name in FORBIDDEN_ENV if name in env]
+    if present:
+        raise ConfigError(f"Refusing to start with {', '.join(present)} set; unset it to use workload identity")
+    table = _read_config(path, env).get("classifier") or {}
+    values = {name: str(table.get(name) or "").strip() for name in CLASSIFIER_FIELDS}
+    missing = [name for name, value in values.items() if not value]
+    if missing:
+        raise ConfigError(f"Missing classifier config values: {', '.join(missing)}")
+    if values["provider"] != "anthropic":
+        raise ConfigError(f"Unsupported classifier provider: {values['provider']}")
+    return ClassifierSettings(**values)

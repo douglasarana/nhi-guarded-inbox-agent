@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from gateway.config import FIELDS, ConfigError, load_settings
+from gateway.config import FIELDS, ConfigError, load_classifier_settings, load_settings
 
 REPO_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
 
@@ -46,3 +46,38 @@ def test_missing_values(tmp_path):
 def test_explicit_path_not_found(tmp_path):
     with pytest.raises(ConfigError):
         load_settings(tmp_path / "absent.toml", environ={})
+
+
+def test_loads_classifier_config():
+    settings = load_classifier_settings(REPO_CONFIG, environ={})
+    assert settings.provider == "anthropic"
+    assert settings.model == "claude-haiku-5-5"
+    assert settings.audience == "api://c2a49c03-826e-475e-bc2e-b5f084587874/.default"
+    assert settings.federation_rule_id == "fdrl_01KohkFKKgQj4ytqj9gwDedh"
+    assert settings.service_account_id == "svac_01XKACUKdFSAmfUsQxX2cZew"
+    assert settings.organization_id == "451a281d-d728-8050-8000-076ea54c7576"
+
+
+@pytest.mark.parametrize("name", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"])
+@pytest.mark.parametrize("value", ["sk-ant-test", ""])
+def test_classifier_refuses_static_credentials(name, value):
+    with pytest.raises(ConfigError) as exc:
+        load_classifier_settings(REPO_CONFIG, environ={name: value})
+    assert name in str(exc.value)
+    assert "sk-ant-test" not in str(exc.value)
+
+
+def test_classifier_missing_table(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text('TENANT_ID = "t"\n')
+    with pytest.raises(ConfigError) as exc:
+        load_classifier_settings(config, environ={})
+    assert "federation_rule_id" in str(exc.value)
+
+
+def test_classifier_unknown_provider(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(REPO_CONFIG.read_text().replace('provider = "anthropic"', 'provider = "other"'))
+    with pytest.raises(ConfigError) as exc:
+        load_classifier_settings(config, environ={})
+    assert "other" in str(exc.value)

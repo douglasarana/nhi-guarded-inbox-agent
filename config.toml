@@ -5,3 +5,11 @@ KEY_NAME = "nhi-dial-inbox-agent"
 KEY_VERSION = "02d6b77d274544f6ba75911f4d9f813c"
 CERT_THUMBPRINT = "F9F03FBD1AE6777F2325ADE1921C0DC850AB22D9"
 MAILBOX = "quotes@dialcleaning.onmicrosoft.com"
+
+[classifier]
+provider = "anthropic"
+model = "claude-haiku-5-5"
+audience = "api://c2a49c03-826e-475e-bc2e-b5f084587874/.default"
+federation_rule_id = "fdrl_01KohkFKKgQj4ytqj9gwDedh"
+service_account_id = "svac_01XKACUKdFSAmfUsQxX2cZew"
+organization_id = "451a281d-d728-8050-8000-076ea54c7576"
