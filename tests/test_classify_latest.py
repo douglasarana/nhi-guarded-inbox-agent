@@ -1,6 +1,7 @@
 import logging
 
 import anthropic
+import httpx2
 import pytest
 
 from gateway import classify_latest
@@ -111,3 +112,22 @@ def test_connection_error_reports_type_only(patched, capsys):
     FakeClassifier.error = anthropic.APIConnectionError(request=None)
     assert main() == 1
     assert capsys.readouterr().err == "error: APIConnectionError\n"
+
+
+def status_error(status, body):
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx2.Response(status, request=request, headers={"request-id": "req_1"})
+    return anthropic.APIStatusError("ignored", response=response, body=body)
+
+
+def test_client_error_includes_api_message(patched, capsys):
+    body = {"type": "error", "error": {"type": "invalid_request_error", "message": "Schema too large\r\nx"}}
+    FakeClassifier.error = status_error(400, body)
+    assert main() == 1
+    assert capsys.readouterr().err == "error: APIStatusError: 400 request_id=req_1: Schema too large  x\n"
+
+
+def test_server_error_omits_body(patched, capsys):
+    FakeClassifier.error = status_error(500, {"error": {"message": "internal detail"}})
+    assert main() == 1
+    assert capsys.readouterr().err == "error: APIStatusError: 500 request_id=req_1\n"

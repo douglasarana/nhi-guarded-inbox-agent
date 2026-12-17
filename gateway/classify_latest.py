@@ -16,6 +16,7 @@ from gateway.graph import GraphError, GraphReader
 from gateway.read_latest import printable
 
 MAX_ID_LENGTH = 200
+MAX_ERROR_LENGTH = 500
 
 log = logging.getLogger("gateway.classify")
 
@@ -24,7 +25,13 @@ def describe_anthropic_error(exc: anthropic.AnthropicError) -> str:
     if isinstance(exc, anthropic.WorkloadIdentityError):
         return f"{type(exc).__name__}: {exc}"
     if isinstance(exc, anthropic.APIStatusError):
-        return f"{type(exc).__name__}: {exc.status_code} request_id={exc.request_id}"
+        text = f"{type(exc).__name__}: {exc.status_code} request_id={exc.request_id}"
+        if 400 <= exc.status_code < 500:
+            error = exc.body.get("error") if isinstance(exc.body, dict) else None
+            message = error.get("message") if isinstance(error, dict) else None
+            if message:
+                text += f": {printable(message)[:MAX_ERROR_LENGTH]}"
+        return text
     return type(exc).__name__
 
 
