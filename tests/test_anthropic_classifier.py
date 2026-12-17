@@ -117,3 +117,23 @@ def test_schema_sent_to_api_drops_unsupported_constraints():
     assert '"maxLength"' not in sent
     assert "$ref" not in sent
     assert "$defs" not in sent
+
+
+def test_empty_injection_reason_becomes_null():
+    classifier, messages = make([response({**VALID, "injection_reason": ""})])
+    assert classifier.classify(EMAIL) == VALID
+    assert len(messages.calls) == 1
+
+
+def test_suspected_with_empty_reason_is_retried():
+    suspected = {**VALID, "injection_suspected": True, "injection_reason": ""}
+    classifier, messages = make([response(suspected), response(suspected)])
+    assert classifier.classify(EMAIL) == needs_review()
+    assert "injection_reason" in messages.calls[1]["messages"][2]["content"]
+
+
+def test_api_schema_sends_injection_reason_as_plain_string():
+    classifier, messages = make([response(VALID)])
+    classifier.classify(EMAIL)
+    for variant in messages.calls[0]["output_config"]["format"]["schema"]["anyOf"]:
+        assert variant["properties"]["injection_reason"]["type"] == "string"
