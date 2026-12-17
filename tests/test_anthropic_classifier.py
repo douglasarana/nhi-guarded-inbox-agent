@@ -158,3 +158,16 @@ def test_count_unions_matches_api_count_for_canonical_shape():
     for variant in schema["anyOf"]:
         variant["properties"]["injection_reason"] = {"type": ["string", "null"]}
     assert count_unions(schema) == 20
+
+
+def test_api_schema_leaves_formats_to_local_validation():
+    sent = json.dumps(api_schema(load_schema()))
+    assert '"format": "email"' not in sent
+    assert '"format": "date"' not in sent
+
+
+def test_bad_format_is_still_rejected_locally():
+    bad = {**VALID, "details": {**VALID["details"], "contact_email": "not-an-email"}}
+    classifier, messages = make([response(bad), response(VALID)])
+    assert classifier.classify(EMAIL) == VALID
+    assert "contact_email" in messages.calls[1]["messages"][2]["content"]

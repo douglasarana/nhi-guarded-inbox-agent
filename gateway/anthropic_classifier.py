@@ -67,7 +67,7 @@ def api_schema(schema: dict) -> dict:
         if isinstance(node, dict):
             if "$ref" in node:
                 return inline(defs[node["$ref"].removeprefix("#/$defs/")])
-            return {key: inline(value) for key, value in node.items()}
+            return {key: inline(value) for key, value in node.items() if key != "format"}
         if isinstance(node, list):
             return [inline(item) for item in node]
         return node
