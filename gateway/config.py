@@ -75,13 +75,18 @@ def load_settings(path: str | Path | None = None, environ: Mapping[str, str] | N
     return Settings(**{name.lower(): value for name, value in values.items()})
 
 
-def load_classifier_settings(
-    path: str | Path | None = None, environ: Mapping[str, str] | None = None
-) -> ClassifierSettings:
+def refuse_static_credentials(environ: Mapping[str, str] | None = None) -> None:
     env = os.environ if environ is None else environ
     present = [name for name in FORBIDDEN_ENV if name in env]
     if present:
         raise ConfigError(f"Refusing to start with {', '.join(present)} set; unset it to use workload identity")
+
+
+def load_classifier_settings(
+    path: str | Path | None = None, environ: Mapping[str, str] | None = None
+) -> ClassifierSettings:
+    env = os.environ if environ is None else environ
+    refuse_static_credentials(env)
     table = _read_config(path, env).get("classifier") or {}
     values = {name: str(table.get(name) or "").strip() for name in CLASSIFIER_FIELDS}
     missing = [name for name, value in values.items() if not value]
