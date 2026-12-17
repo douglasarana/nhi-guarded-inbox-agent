@@ -29,7 +29,8 @@ def describe_anthropic_error(exc: anthropic.AnthropicError) -> str:
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    log.setLevel(logging.INFO)
     try:
         settings = load_settings()
         classifier_settings = load_classifier_settings()
