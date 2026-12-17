@@ -20,15 +20,16 @@ class GraphReader:
         self._mailbox = mailbox
         self._client = client
 
-    def latest_message(self) -> dict | None:
+    def latest_message(self, include_body: bool = False) -> dict | None:
+        fields = "subject,from,receivedDateTime,internetMessageId"
+        headers = {"Authorization": f"Bearer {self._token_provider.get_token()}"}
+        if include_body:
+            fields += ",body"
+            headers["Prefer"] = 'outlook.body-content-type="text"'
         response = self._client.get(
             f"{GRAPH_BASE_URL}/users/{quote(self._mailbox, safe='@')}/messages",
-            params={
-                "$top": "1",
-                "$orderby": "receivedDateTime desc",
-                "$select": "subject,from,receivedDateTime",
-            },
-            headers={"Authorization": f"Bearer {self._token_provider.get_token()}"},
+            params={"$top": "1", "$orderby": "receivedDateTime desc", "$select": fields},
+            headers=headers,
         )
         if response.is_error:
             raise GraphError(_describe_error(response))
