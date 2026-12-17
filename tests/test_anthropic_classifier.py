@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gateway.anthropic_classifier import AnthropicClassifier, render_email
+from gateway.anthropic_classifier import AnthropicClassifier, api_schema, render_email
 from gateway.classifier import load_schema, needs_review
 
 EMAIL = {
@@ -137,3 +137,24 @@ def test_api_schema_sends_injection_reason_as_plain_string():
     classifier.classify(EMAIL)
     for variant in messages.calls[0]["output_config"]["format"]["schema"]["anyOf"]:
         assert variant["properties"]["injection_reason"]["type"] == "string"
+
+
+def count_unions(node, root=True):
+    if isinstance(node, list):
+        return sum(count_unions(item, False) for item in node)
+    if not isinstance(node, dict):
+        return 0
+    own = int(not root and (isinstance(node.get("type"), list) or "anyOf" in node))
+    return own + sum(count_unions(value, False) for value in node.values())
+
+
+def test_api_schema_within_structured_output_union_limit():
+    schema = api_schema(load_schema())
+    assert count_unions(schema) <= 16
+
+
+def test_count_unions_matches_api_count_for_canonical_shape():
+    schema = api_schema(load_schema())
+    for variant in schema["anyOf"]:
+        variant["properties"]["injection_reason"] = {"type": ["string", "null"]}
+    assert count_unions(schema) == 20
