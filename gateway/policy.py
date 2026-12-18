@@ -3,7 +3,12 @@ DISPUTES_BILLING = "disputes_billing"
 
 BOARDS = {
     SALES_QUOTES: {"id": 18443555760, "message_id": "text_mma5he7c", "summary": "long_text_mma56v7t"},
-    DISPUTES_BILLING: {"id": 18443555766, "message_id": "text_mma5wa7x", "summary": "long_text_mma5awck"},
+    DISPUTES_BILLING: {
+        "id": 18443555766,
+        "message_id": "text_mma5wa7x",
+        "summary": "long_text_mma5awck",
+        "priority": ("color_mm9xc44f", "Critical"),
+    },
 }
 
 JML_BOARD_ID = 18443555773

@@ -27,6 +27,9 @@ class MondayClient:
     def create_task(self, board_key: str, name: str, message_id: str, summary: str) -> str:
         board = allowed_board(board_key)
         values = {board["message_id"]: message_id, board["summary"]: {"text": summary}}
+        if "priority" in board:
+            column, label = board["priority"]
+            values[column] = {"label": label}
         variables = {
             "board": str(board["id"]),
             "name": printable(name).strip()[:MAX_NAME_LENGTH] or "(no subject)",
