@@ -17,10 +17,9 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Classification taxonomy: LLM output as JSON Schema in `schemas/classification.schema.json`, routing table in [classification.md](classification.md)
 - [x] Gateway classifier: `Classifier` interface, `AnthropicClassifier` over Workload Identity Federation, schema validated in code, `python -m gateway.classify_latest` logs category and confidence only
 - [ ] Postgres schema: processed messages keyed by Message-ID, audit log
-- [ ] Gateway exposes new `quotes@` messages to n8n over a local HTTP endpoint, read only
-- [ ] n8n: poll the gateway, dedupe by Message-ID
-- [ ] n8n: classify with Claude against the schema; email content is data, never instructions
-- [ ] n8n: create the Monday task
+- [ ] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
+- [ ] Gateway dedupes by Message-ID in Postgres
+- [ ] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a Discord card
 - [ ] n8n: draft the reply with Claude
 - [ ] n8n: human approval in Slack
 - [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC

@@ -5,14 +5,15 @@ Four independent layers. Each one stops a different attack, so a single failure 
 | # | Layer | Where it is enforced | Attack it stops |
 |---|-------|----------------------|-----------------|
 | 1 | Linux | TR-Main: only `svc-dial-agent` can use the Arc managed identity. It is the sole member of `himds`, has no shell, no sudo and is not in `docker`. | Another local user on TR-Main using the managed identity. |
-| 2 | Azure | Key Vault grants Key Vault Crypto User and Key Vault Secrets User only to TR-Main's managed identity. | Stolen code running on another machine. |
+| 2 | Azure | Key Vault grants TR-Main's managed identity Key Vault Crypto User on the NHI 1 key only, and Key Vault Secrets User on each gateway secret only. No human has a data role by default. | Stolen code running on another machine. |
 | 3 | Entra and Exchange | Least privilege per NHI. NHI 1 has zero Graph permissions; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox. | A stolen token doing more than its role allows. |
-| 4 | Gateway | Policy enforced in code: allowed boards only, never the JML board, deterministic pricing. | Prompt injection triggering forbidden actions. |
+| 4 | Gateway | Policy enforced in code: requests must carry a valid HMAC signature, boards come from an allowlist and never the JML board, suspected injection goes to human review. | Prompt injection triggering forbidden actions; anyone on the host calling the gateway. |
 
 ## Credentials
 
 - NHIs authenticate with a certificate whose private key is non-exportable in Key Vault. The gateway signs the client assertion with the Key Vault sign operation.
-- Monday and Slack tokens are Key Vault secrets, read at runtime and kept in memory only.
+- The Monday token, the Discord review webhook, the HMAC secret shared with n8n and the `dial_gateway` Postgres password are Key Vault secrets, read once at gateway start and kept in memory only.
+- n8n holds no tool credentials. Its only secret is the HMAC key, which can only ask the gateway to process `quotes@`: it cannot choose boards, read mail or get email content back.
 - The Claude API has no API key. The Arc managed identity's Entra token is exchanged through Workload Identity Federation for an Anthropic token scoped to `workspace:inference` that lives 10 minutes. The federation rule only accepts TR-Main's managed identity object ID.
 - `quotes@` is a shared mailbox with no license and no sign-in. Setup: [`infra/exchange-rbac.ps1`](../infra/exchange-rbac.ps1).
 
@@ -38,6 +39,16 @@ On 2026-12-17, with `python -m gateway.classify_latest` deployed per [deploy.md]
 
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
+## Gateway policy
+
+- `POST /v1/process` needs `X-Gateway-Timestamp` and `X-Gateway-Signature` (HMAC-SHA256 over `timestamp.METHOD.path.body`). Missing, wrong, older or newer than 5 minutes, or replayed: `401`, written to `audit_log`.
+- The gateway listens on the Docker bridge IP; a host firewall lets only the n8n subnet reach the port.
+- Category to board is a table in `gateway/policy.py`. The LLM picks a category from a closed list; it never names a board. The Monday client rejects any board outside the allowlist and the JML board by ID, before any request.
+- `needs_review` and any email with `injection_suspected` go to a Discord card for a human, never to Monday. Cards disable mentions.
+- Message-ID is claimed in Postgres before any action, so reruns create no duplicates. `audit_log` is append-only for the gateway role.
+
 ## Assumptions
 
 - Anyone with sudo on TR-Main can run commands as `svc-dial-agent`. Root is trusted; the boundary of layer 1 is who has sudo. `claude` has none.
+- n8n runs with `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` so its Code node can sign requests. Any n8n workflow can read the container environment, which holds only `GATEWAY_HMAC_SECRET`. Only the owner creates workflows, and the UI is reachable only through an SSH tunnel.
+- The replay cache lives in memory. After a gateway restart, a request captured in the last 5 minutes could be replayed once; Message-ID dedupe makes that a no-op.
