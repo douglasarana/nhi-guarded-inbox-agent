@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from gateway.config import FIELDS, ConfigError, load_classifier_settings, load_settings
+from gateway.config import FIELDS, ConfigError, load_classifier_settings, load_service_settings, load_settings
 
 REPO_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
 
@@ -81,3 +81,18 @@ def test_classifier_unknown_provider(tmp_path):
     with pytest.raises(ConfigError) as exc:
         load_classifier_settings(config, environ={})
     assert "other" in str(exc.value)
+
+
+def test_loads_repo_service_settings():
+    settings = load_service_settings(REPO_CONFIG, environ={})
+    assert settings.server == {"host": "172.17.0.1", "port": 8787}
+    assert settings.database["user"] == "dial_gateway"
+    assert "password" not in settings.database
+    assert set(settings.secrets) == {"hmac", "monday", "discord", "database"}
+
+
+def test_service_settings_missing_table(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text('[server]\nhost = "127.0.0.1"\nport = 8787\n')
+    with pytest.raises(ConfigError, match="Missing database config values"):
+        load_service_settings(path, environ={})

@@ -13,3 +13,19 @@ audience = "api://c2a49c03-826e-475e-bc2e-b5f084587874/.default"
 federation_rule_id = "fdrl_01KohkFKKgQj4ytqj9gwDedh"
 service_account_id = "svac_01XKACUKdFSAmfUsQxX2cZew"
 organization_id = "451a281d-d728-8050-8000-076ea54c7576"
+
+[server]
+host = "172.17.0.1"
+port = 8787
+
+[database]
+host = "127.0.0.1"
+port = 5432
+dbname = "dial_agent"
+user = "dial_gateway"
+
+[secrets]
+hmac = "gateway-hmac-secret"
+monday = "monday-api-token"
+discord = "discord-review-webhook"
+database = "pg-dial-gateway-password"

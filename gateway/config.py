@@ -95,3 +95,30 @@ def load_classifier_settings(
     if values["provider"] != "anthropic":
         raise ConfigError(f"Unsupported classifier provider: {values['provider']}")
     return ClassifierSettings(**values)
+
+
+SERVICE_TABLES = {
+    "server": ("host", "port"),
+    "database": ("host", "port", "dbname", "user"),
+    "secrets": ("hmac", "monday", "discord", "database"),
+}
+
+
+@dataclass(frozen=True)
+class ServiceSettings:
+    server: dict
+    database: dict
+    secrets: dict
+
+
+def load_service_settings(path: str | Path | None = None, environ: Mapping[str, str] | None = None) -> ServiceSettings:
+    env = os.environ if environ is None else environ
+    data = _read_config(path, env)
+    tables = {}
+    for name, fields in SERVICE_TABLES.items():
+        table = data.get(name) or {}
+        missing = [field for field in fields if table.get(field) in (None, "")]
+        if missing:
+            raise ConfigError(f"Missing {name} config values: {', '.join(missing)}")
+        tables[name] = {field: table[field] for field in fields}
+    return ServiceSettings(**tables)
