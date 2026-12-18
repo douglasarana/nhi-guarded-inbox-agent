@@ -1,0 +1,53 @@
+from psycopg.types.json import Jsonb
+
+MAX_ATTEMPTS = 3
+
+CLAIM_SQL = """
+INSERT INTO processed_messages (message_id, status, attempts, received_at)
+VALUES (%s, 'processing', 1, %s)
+ON CONFLICT (message_id) DO UPDATE
+SET status = 'processing', attempts = processed_messages.attempts + 1, updated_at = now()
+WHERE processed_messages.status = 'failed' AND processed_messages.attempts < %s
+RETURNING message_id
+"""
+
+FINISH_SQL = """
+UPDATE processed_messages
+SET status = %s, category = %s, board_key = %s, monday_item_id = %s, updated_at = now()
+WHERE message_id = %s
+"""
+
+AUDIT_SQL = """
+INSERT INTO audit_log (actor, event, outcome, message_id, details)
+VALUES (%s, %s, %s, %s, %s)
+"""
+
+FINAL_STATUSES = ("done", "pending_review", "skipped", "failed")
+
+
+class Store:
+    def __init__(self, conn, actor: str):
+        self._conn = conn
+        self._actor = actor
+
+    def claim(self, message_id: str, received_at: str | None) -> bool:
+        with self._conn.cursor() as cur:
+            cur.execute(CLAIM_SQL, (message_id, received_at, MAX_ATTEMPTS))
+            return cur.fetchone() is not None
+
+    def finish(
+        self,
+        message_id: str,
+        status: str,
+        category: str | None = None,
+        board_key: str | None = None,
+        monday_item_id: str | None = None,
+    ) -> None:
+        if status not in FINAL_STATUSES:
+            raise ValueError(f"Unknown final status: {status}")
+        with self._conn.cursor() as cur:
+            cur.execute(FINISH_SQL, (status, category, board_key, monday_item_id, message_id))
+
+    def audit(self, event: str, outcome: str, message_id: str | None = None, details: dict | None = None) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(AUDIT_SQL, (self._actor, event, outcome, message_id, Jsonb(details or {})))

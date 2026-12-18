@@ -4,3 +4,4 @@ azure-keyvault-keys==4.12.0
 msal==1.40.0
 httpx==0.29.0
 jsonschema==4.26.0
+psycopg[binary]==3.3.10
