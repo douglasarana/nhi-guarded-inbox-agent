@@ -61,3 +61,17 @@ def test_error_includes_status_and_code_only():
         _reader(handler).latest_message()
     assert str(exc.value) == "403 ErrorAccessDenied: Access is denied."
     assert "tok" not in str(exc.value)
+
+
+def test_recent_messages_returns_oldest_first():
+    seen = []
+    newest = {"internetMessageId": "<2@x>", "receivedDateTime": "2026-12-18T10:05:00Z"}
+    oldest = {"internetMessageId": "<1@x>", "receivedDateTime": "2026-12-18T10:00:00Z"}
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"value": [newest, oldest]})
+
+    assert _reader(handler).recent_messages(10, include_body=True) == [oldest, newest]
+    assert seen[0].url.params["$top"] == "10"
+    assert seen[0].url.params["$select"].endswith(",body")
