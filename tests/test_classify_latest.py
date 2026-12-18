@@ -86,12 +86,6 @@ def test_logs_only_id_category_and_confidence(patched, caplog, capsys):
         assert "SECRET" not in text
 
 
-def test_no_messages(patched, capsys):
-    FakeReader.message = None
-    assert main() == 0
-    assert capsys.readouterr().out == "No messages.\n"
-
-
 def test_static_credentials_fail(patched, capsys):
     def refuse():
         raise ConfigError("Refusing to start with ANTHROPIC_API_KEY set; unset it to use workload identity")

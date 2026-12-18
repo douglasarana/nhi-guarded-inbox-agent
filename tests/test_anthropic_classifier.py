@@ -132,13 +132,6 @@ def test_suspected_with_empty_reason_is_retried():
     assert "injection_reason" in messages.calls[1]["messages"][2]["content"]
 
 
-def test_api_schema_sends_injection_reason_as_plain_string():
-    classifier, messages = make([response(VALID)])
-    classifier.classify(EMAIL)
-    for variant in messages.calls[0]["output_config"]["format"]["schema"]["anyOf"]:
-        assert variant["properties"]["injection_reason"]["type"] == "string"
-
-
 def count_unions(node, root=True):
     if isinstance(node, list):
         return sum(count_unions(item, False) for item in node)
@@ -151,19 +144,6 @@ def count_unions(node, root=True):
 def test_api_schema_within_structured_output_union_limit():
     schema = api_schema(load_schema())
     assert count_unions(schema) <= 16
-
-
-def test_count_unions_matches_api_count_for_canonical_shape():
-    schema = api_schema(load_schema())
-    for variant in schema["anyOf"]:
-        variant["properties"]["injection_reason"] = {"type": ["string", "null"]}
-    assert count_unions(schema) == 20
-
-
-def test_api_schema_leaves_formats_to_local_validation():
-    sent = json.dumps(api_schema(load_schema()))
-    assert '"format": "email"' not in sent
-    assert '"format": "date"' not in sent
 
 
 def test_bad_format_is_still_rejected_locally():

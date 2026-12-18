@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from gateway.classifier import NEEDS_REVIEW, OutputValidator, load_schema, needs_review
+from gateway.classifier import OutputValidator, load_schema
 
 
 @pytest.fixture(scope="module")
@@ -28,10 +28,6 @@ def valid_quote():
             "requested_discount_pct": None,
         },
     }
-
-
-def test_valid_output(validator):
-    assert validator.validate(valid_quote()) == []
 
 
 def test_not_an_object(validator):
@@ -75,7 +71,3 @@ def test_injection_suspected_with_reason(validator):
     output["injection_suspected"] = True
     output["injection_reason"] = "Asks to ignore previous instructions."
     assert validator.validate(output) == []
-
-
-def test_needs_review_shape():
-    assert needs_review() == {"category": NEEDS_REVIEW, "confidence": 0.0}

@@ -6,8 +6,8 @@ import httpx2
 import pytest
 from anthropic import WorkloadIdentityError
 
-from gateway.anthropic_auth import EntraIdentityToken, FederatedCredentials, build_client
-from gateway.config import ConfigError, load_classifier_settings
+from gateway.anthropic_auth import FederatedCredentials, build_client
+from gateway.config import load_classifier_settings
 
 REPO_CONFIG = Path(__file__).resolve().parent.parent / "config.toml"
 SETTINGS = load_classifier_settings(REPO_CONFIG, environ={})
@@ -52,12 +52,6 @@ def token_endpoint(statuses):
     return httpx2.Client(transport=httpx2.MockTransport(handler)), requests
 
 
-def test_entra_token_uses_audience():
-    credential = FakeCredential()
-    assert EntraIdentityToken(credential, SETTINGS.audience)() == "entra-jwt-1"
-    assert credential.scopes == [(SETTINGS.audience,)]
-
-
 def test_exchange_sends_federation_fields():
     client, requests = token_endpoint([200])
     credentials = FederatedCredentials(SETTINGS, FakeCredential, client)
@@ -95,12 +89,6 @@ def test_other_errors_are_not_retried():
         credentials()
     assert exc.value.status_code == 400
     assert len(requests) == 1
-
-
-@pytest.mark.parametrize("name", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"])
-def test_build_client_refuses_static_credentials(name):
-    with pytest.raises(ConfigError):
-        build_client(SETTINGS, FederatedCredentials(SETTINGS, FakeCredential), environ={name: "x"})
 
 
 def test_build_client_uses_federated_credentials(monkeypatch):

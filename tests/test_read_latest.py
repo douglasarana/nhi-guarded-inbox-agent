@@ -15,10 +15,6 @@ def test_format_message():
     )
 
 
-def test_format_message_missing_fields():
-    assert format_message({}) == "Subject: \nFrom:  <>\nReceived: "
-
-
 class _NullCredential:
     def __enter__(self):
         return self

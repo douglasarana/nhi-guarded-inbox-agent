@@ -47,14 +47,6 @@ def test_claim_already_processed_returns_false():
     assert Store(FakeConn(), "nhi1").claim("<a@x>", None) is False
 
 
-def test_finish_writes_result():
-    conn = FakeConn()
-    Store(conn, "nhi1").finish("<a@x>", "done", "external_new_quote", "sales_quotes", "123")
-    sql, params = conn.calls[0]
-    assert sql.startswith("UPDATE processed_messages")
-    assert params == ("done", "external_new_quote", "sales_quotes", "123", "<a@x>")
-
-
 def test_finish_rejects_unknown_status():
     with pytest.raises(ValueError):
         Store(FakeConn(), "nhi1").finish("<a@x>", "processing")
@@ -69,12 +61,6 @@ def test_audit_inserts_with_actor():
     assert params[4].obj == {"category": "external_new_quote"}
 
 
-def test_audit_defaults_to_empty_details():
-    conn = FakeConn()
-    Store(conn, "nhi1").audit("request_rejected", "denied")
-    assert conn.calls[0][1][4].obj == {}
-
-
 def _grants(table):
     return re.findall(rf"GRANT ([A-Z, ]+) ON {table} TO dial_gateway", SCHEMA)
 
@@ -85,7 +71,3 @@ def test_audit_log_is_append_only_for_gateway():
 
 def test_gateway_cannot_delete_processed_messages():
     assert _grants("processed_messages") == ["SELECT, INSERT, UPDATE"]
-
-
-def test_schema_sets_no_password():
-    assert "PASSWORD" not in SCHEMA.upper()

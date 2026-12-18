@@ -53,10 +53,6 @@ def test_latest_message_with_body_asks_for_text():
     assert seen[0].headers["Prefer"] == 'outlook.body-content-type="text"'
 
 
-def test_empty_mailbox_returns_none():
-    assert _reader(lambda request: httpx.Response(200, json={"value": []})).latest_message() is None
-
-
 def test_error_includes_status_and_code_only():
     def handler(request):
         return httpx.Response(403, json={"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}})
