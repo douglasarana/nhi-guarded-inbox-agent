@@ -1,0 +1,123 @@
+from gateway.pipeline import POLL_LIMIT, Pipeline
+
+
+class FakeReader:
+    def __init__(self, messages):
+        self.messages = messages
+        self.calls = []
+
+    def recent_messages(self, limit, include_body=False):
+        self.calls.append((limit, include_body))
+        return self.messages
+
+
+class FakeClassifier:
+    def __init__(self, results):
+        self.results = results
+
+    def classify(self, message):
+        return self.results[message["internetMessageId"]]
+
+
+class FakeStore:
+    def __init__(self, processed=()):
+        self.processed = set(processed)
+        self.finished = {}
+        self.audits = []
+
+    def claim(self, message_id, received_at):
+        if message_id in self.processed:
+            return False
+        self.processed.add(message_id)
+        return True
+
+    def finish(self, message_id, status, category=None, board_key=None, monday_item_id=None):
+        self.finished[message_id] = (status, category, board_key, monday_item_id)
+
+    def audit(self, event, outcome, message_id=None, details=None):
+        self.audits.append((event, outcome, message_id))
+
+
+class FakeMonday:
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.tasks = []
+
+    def create_task(self, board_key, name, message_id, summary):
+        if self.fail:
+            raise RuntimeError("boom")
+        self.tasks.append((board_key, message_id))
+        return "item-1"
+
+
+class FakeDiscord:
+    def __init__(self):
+        self.cards = []
+
+    def needs_review(self, message):
+        self.cards.append(message["internetMessageId"])
+
+
+def message(message_id):
+    return {"internetMessageId": message_id, "subject": "s", "receivedDateTime": "2026-12-18T10:00:00Z"}
+
+
+def result(category, injection=False):
+    return {"category": category, "confidence": 0.9, "summary": "x", "injection_suspected": injection}
+
+
+def run(messages, results, store=None, monday=None):
+    store = store or FakeStore()
+    monday = monday or FakeMonday()
+    discord = FakeDiscord()
+    reader = FakeReader(messages)
+    counts = Pipeline(reader, FakeClassifier(results), store, monday, discord).run()
+    return counts, store, monday, discord, reader
+
+
+def test_routes_each_message_to_its_action():
+    messages = [message(m) for m in ("<q>", "<d>", "<r>", "<hr>")]
+    results = {
+        "<q>": result("external_new_quote"),
+        "<d>": result("external_billing_dispute"),
+        "<r>": {"category": "needs_review", "confidence": 0.0},
+        "<hr>": result("internal_it_hr_request"),
+    }
+    counts, store, monday, discord, reader = run(messages, results)
+
+    assert reader.calls == [(POLL_LIMIT, True)]
+    assert counts == {"done": 2, "pending_review": 1, "skipped": 1}
+    assert monday.tasks == [("sales_quotes", "<q>"), ("disputes_billing", "<d>")]
+    assert discord.cards == ["<r>"]
+    assert store.finished["<q>"] == ("done", "external_new_quote", "sales_quotes", "item-1")
+    assert store.finished["<hr>"][0] == "skipped"
+
+
+def test_already_processed_message_does_nothing():
+    counts, store, monday, discord, _ = run([message("<q>")], {}, store=FakeStore(processed={"<q>"}))
+    assert counts == {"duplicate": 1}
+    assert monday.tasks == discord.cards == store.audits == []
+
+
+def test_suspected_injection_goes_to_review_not_monday():
+    counts, _, monday, discord, _ = run([message("<q>")], {"<q>": result("external_new_quote", injection=True)})
+    assert counts == {"pending_review": 1}
+    assert monday.tasks == []
+    assert discord.cards == ["<q>"]
+
+
+def test_failure_is_recorded_and_next_message_still_runs():
+    messages = [message("<a>"), message("<b>")]
+    results = {"<a>": result("external_new_quote"), "<b>": {"category": "needs_review", "confidence": 0.0}}
+    counts, store, _, discord, _ = run(messages, results, monday=FakeMonday(fail=True))
+    assert counts == {"failed": 1, "pending_review": 1}
+    assert store.finished["<a>"][0] == "failed"
+    assert ("processing_failed", "error", "<a>") in store.audits
+    assert discord.cards == ["<b>"]
+
+
+def test_message_without_id_is_skipped_without_claim():
+    counts, store, _, _, _ = run([{"subject": "no id"}], {})
+    assert counts == {"invalid": 1}
+    assert store.processed == set()
+    assert store.audits == [("message_skipped", "no_message_id", None)]
