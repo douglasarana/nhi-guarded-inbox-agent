@@ -1,0 +1,28 @@
+name: dial-n8n
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.6.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      GATEWAY_HMAC_SECRET: ${GATEWAY_HMAC_SECRET:?set GATEWAY_HMAC_SECRET in .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - dial-n8n
+
+networks:
+  dial-n8n:
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+
+volumes:
+  n8n_data: {}
