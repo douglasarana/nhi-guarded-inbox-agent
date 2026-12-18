@@ -31,7 +31,7 @@ def test_create_task_on_allowed_board():
     assert json.loads(variables["values"]) == {
         "text_mma5wa7x": "<a@x>",
         "long_text_mma5awck": {"text": "Charged twice"},
-        "color_mm9xc44f": {"label": "Critical"},
+        "color_mma5m0n4": {"label": "Critical"},
     }
 
 

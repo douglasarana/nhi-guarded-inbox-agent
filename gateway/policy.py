@@ -7,7 +7,7 @@ BOARDS = {
         "id": 18443555766,
         "message_id": "text_mma5wa7x",
         "summary": "long_text_mma5awck",
-        "priority": ("color_mm9xc44f", "Critical"),
+        "priority": ("color_mma5m0n4", "Critical"),
     },
 }
 
