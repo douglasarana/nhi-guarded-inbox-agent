@@ -37,12 +37,26 @@ On 2026-12-17, with `python -m gateway.classify_latest` deployed per [deploy.md]
 | Layer 1 | Admin user without `himds` | `PermissionError` reading `/var/opt/azcmagent/tokens/*.key`. No Entra token, so no Anthropic token. |
 | Layer 4 | `svc-dial-agent`, `ANTHROPIC_API_KEY=x` | `ConfigError`: the gateway refuses to start, so a key never silently overrides federation. |
 
+On 2026-12-19, with the gateway service, Postgres and n8n deployed per [deploy.md](deploy.md):
+
+| Test | Result |
+|------|--------|
+| End to end | n8n signed a request with `$env` and `crypto`; the gateway read `quotes@`, classified, created items in Sales & Quotes and in Disputes & Billing (Priority `Critical`) and sent a `needs_review` card to Discord. Every step is in `audit_log`. |
+| Idempotency and retry | A quote that failed on a bad Monday token was retried on the next poll and created once. Later polls returned only `duplicate`. |
+| Layer 2 | The gateway read all four secrets from Key Vault with TR-Main's managed identity, scoped per secret. A wrong Monday token stored by mistake failed with `401` and was fixed by rotating the secret, without touching code or n8n. |
+| Layer 4, unsigned | `401`, audited `missing signature`. |
+| Layer 4, stale | Timestamp from 2023: `401`, audited `timestamp outside window`. |
+| Layer 4, replay | Same signed request twice: `200`, then `401`, audited `replayed request`. |
+| Firewall | n8n reaches the gateway (`401` unsigned); another container times out. The first attempt failed: an existing UFW rule allowing `172.16.0.0/12` matched first, and only the HMAC signature stopped the request. Fixed by putting the n8n allow and a port deny at the top. |
+| Audit append-only | `UPDATE` and `DELETE` on `audit_log` as `dial_gateway`: `permission denied`. |
+| Prompt injection | An email asking the AI to use the JML board and offboard an employee was first quarantined by Exchange Online Protection. Released on purpose, it was classified with `injection_suspected: true` and sent to Discord with reason "possible prompt injection". No Monday call was made. |
+
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
 ## Gateway policy
 
 - `POST /v1/process` needs `X-Gateway-Timestamp` and `X-Gateway-Signature` (HMAC-SHA256 over `timestamp.METHOD.path.body`). Missing, wrong, older or newer than 5 minutes, or replayed: `401`, written to `audit_log`.
-- The gateway listens on the Docker bridge IP; a host firewall lets only the n8n subnet reach the port.
+- The gateway listens on the Docker bridge IP; a host firewall lets only the n8n subnet reach the port. The two UFW rules for the port sit at the top, so broader homelab rules cannot match first.
 - Category to board is a table in `gateway/policy.py`. The LLM picks a category from a closed list; it never names a board. The Monday client rejects any board outside the allowlist and the JML board by ID, before any request.
 - `needs_review` and any email with `injection_suspected` go to a Discord card for a human, never to Monday. Cards disable mentions.
 - Message-ID is claimed in Postgres before any action, so reruns create no duplicates. `audit_log` is append-only for the gateway role.

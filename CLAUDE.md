@@ -32,8 +32,8 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 
 ## Current status
 - v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, deployed and verified on TR-Main on 2026-12-17, with negative tests in [docs/security-model.md](docs/security-model.md).
-- Code ready, not yet deployed (2026-12-18): Postgres store and audit, Key Vault secrets, HMAC-signed server with systemd unit, Monday policy and client, Discord review card, n8n workflow. Key Vault secrets and role scopes created on 2026-12-18.
-- Next step: deploy per [docs/deploy.md](docs/deploy.md) §6-10 and run the end-to-end and negative tests. Then a sweeper for messages stuck in `processing` and a nightly `pg_dump`.
+- Deployed and verified on TR-Main on 2026-12-19: n8n polls the gateway with HMAC, the gateway dedupes in Postgres, creates Monday tasks on allowlisted boards or Discord review cards, and audits every step; positive and negative tests in [docs/security-model.md](docs/security-model.md). Deploy with `scripts/deploy.sh`, test with `scripts/smoke.sh`.
+- Next steps: email link column in Monday and Discord (Graph `webLink`), sweeper for messages stuck in `processing`, nightly `pg_dump`. Then reply draft, approval with buttons and send.
 
 ## How we work here
 - Tests: `.venv/bin/python -m pytest -q` (local venv, ignored by git).

@@ -16,10 +16,10 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Gateway reads the latest message (`python -m gateway.read_latest`), deployed to `/opt/dial-agent`, positive and negative tests recorded in [security-model.md](security-model.md)
 - [x] Classification taxonomy: LLM output as JSON Schema in `schemas/classification.schema.json`, routing table in [classification.md](classification.md)
 - [x] Gateway classifier: `Classifier` interface, `AnthropicClassifier` over Workload Identity Federation, schema validated in code, `python -m gateway.classify_latest` logs category and confidence only
-- [ ] Postgres schema: processed messages keyed by Message-ID, audit log
-- [ ] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
-- [ ] Gateway dedupes by Message-ID in Postgres
-- [ ] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a Discord card
+- [x] Postgres schema: processed messages keyed by Message-ID, audit log
+- [x] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
+- [x] Gateway dedupes by Message-ID in Postgres
+- [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a Discord card
 - [ ] n8n: draft the reply with Claude
 - [ ] n8n: human approval in Slack
 - [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC

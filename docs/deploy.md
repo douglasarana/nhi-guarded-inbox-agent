@@ -60,11 +60,15 @@ print("ALTER ROLE dial_gateway PASSWORD %s;" % ("\x27" + v.replace("\x27", "\x27
 
 Every container on TR-Main can reach `172.17.0.1`. Only the n8n subnet may reach the gateway port; the HMAC signature is the second barrier.
 
-If `sudo ufw status` says active (default deny incoming):
+If `sudo ufw status` says active, put both rules at the top. UFW applies the first rule that matches, and a homelab often has broader rules such as `ALLOW IN 172.16.0.0/12` (every Docker network) or the whole LAN that would match first:
 
 ```bash
-sudo ufw allow from 172.30.50.0/24 to 172.17.0.1 port 8787 proto tcp
+sudo ufw insert 1 allow proto tcp from 172.30.50.0/24 to 172.17.0.1 port 8787
+sudo ufw insert 2 deny proto tcp from any to any port 8787
+sudo ufw status numbered | head -6
 ```
+
+Delete rules by their spec, never by number: numbers shift after every insert. Traffic from the host itself is accepted before these rules, so `smoke.sh` keeps working.
 
 Otherwise, with iptables (the last rule inserted is evaluated first):
 
