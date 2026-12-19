@@ -19,6 +19,10 @@ class MondayError(Exception):
     pass
 
 
+def monday_message_id(message_id: str) -> str:
+    return message_id.strip().removeprefix("<").removesuffix(">")
+
+
 class MondayClient:
     def __init__(self, token: str, client: httpx.Client):
         self._token = token
@@ -26,7 +30,7 @@ class MondayClient:
 
     def create_task(self, board_key: str, name: str, message_id: str, summary: str) -> str:
         board = allowed_board(board_key)
-        values = {board["message_id"]: message_id, board["summary"]: {"text": summary}}
+        values = {board["message_id"]: monday_message_id(message_id), board["summary"]: {"text": summary}}
         if "priority" in board:
             column, label = board["priority"]
             values[column] = {"label": label}

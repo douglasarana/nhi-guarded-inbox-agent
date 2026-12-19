@@ -29,7 +29,7 @@ def test_create_task_on_allowed_board():
     assert variables["name"].startswith("Invoice wrong")
     assert len(variables["name"]) == 255
     assert json.loads(variables["values"]) == {
-        "text_mma5wa7x": "<a@x>",
+        "text_mma5wa7x": "a@x",
         "long_text_mma5awck": {"text": "Charged twice"},
         "color_mma5m0n4": {"label": "Critical"},
     }
