@@ -1,3 +1,4 @@
+from gateway.monday import MondayError
 from gateway.pipeline import POLL_LIMIT, Pipeline
 
 
@@ -39,13 +40,13 @@ class FakeStore:
 
 
 class FakeMonday:
-    def __init__(self, fail=False):
+    def __init__(self, fail=None):
         self.fail = fail
         self.tasks = []
 
     def create_task(self, board_key, name, message_id, summary):
         if self.fail:
-            raise RuntimeError("boom")
+            raise self.fail
         self.tasks.append((board_key, message_id))
         return "item-1"
 
@@ -109,7 +110,7 @@ def test_suspected_injection_goes_to_review_not_monday():
 def test_failure_is_recorded_and_next_message_still_runs():
     messages = [message("<a>"), message("<b>")]
     results = {"<a>": result("external_new_quote"), "<b>": {"category": "needs_review", "confidence": 0.0}}
-    counts, store, _, discord, _ = run(messages, results, monday=FakeMonday(fail=True))
+    counts, store, _, discord, _ = run(messages, results, monday=FakeMonday(fail=RuntimeError("email body text")))
     assert counts == {"failed": 1, "pending_review": 1}
     assert store.finished["<a>"][0] == "failed"
     assert ("processing_failed", "error", "<a>") in store.audits
@@ -121,3 +122,10 @@ def test_message_without_id_is_skipped_without_claim():
     assert counts == {"invalid": 1}
     assert store.processed == set()
     assert store.audits == [("message_skipped", "no_message_id", None)]
+
+
+def test_log_describes_gateway_errors_but_not_others(caplog):
+    run([message("<a>")], {"<a>": result("external_new_quote")}, monday=FakeMonday(fail=MondayError("HTTP 401")))
+    run([message("<b>")], {"<b>": result("external_new_quote")}, monday=FakeMonday(fail=RuntimeError("email body text")))
+    assert "MondayError HTTP 401" in caplog.text
+    assert "email body text" not in caplog.text

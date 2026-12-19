@@ -2,9 +2,15 @@ import logging
 from collections import Counter
 
 from gateway.classifier import NEEDS_REVIEW
-from gateway.policy import route
+from gateway.discord import DiscordError
+from gateway.graph import GraphError
+from gateway.monday import MondayError
+from gateway.policy import PolicyError, route
+from gateway.read_latest import printable
 
 POLL_LIMIT = 10
+MAX_DETAIL_LENGTH = 300
+DESCRIBED_ERRORS = (MondayError, DiscordError, GraphError, PolicyError)
 
 log = logging.getLogger("gateway.pipeline")
 
@@ -33,7 +39,8 @@ class Pipeline:
         except Exception as exc:
             self._store.finish(message_id, "failed")
             self._store.audit("processing_failed", "error", message_id, {"error": type(exc).__name__})
-            log.warning("processing failed message_id=%s error=%s", message_id[:200], type(exc).__name__)
+            detail = printable(exc)[:MAX_DETAIL_LENGTH] if isinstance(exc, DESCRIBED_ERRORS) else ""
+            log.warning("processing failed message_id=%s error=%s %s", message_id[:200], type(exc).__name__, detail)
             return "failed"
 
     def _handle(self, message_id: str, message: dict) -> str:
