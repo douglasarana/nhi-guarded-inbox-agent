@@ -20,8 +20,11 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
 - [x] Gateway dedupes by Message-ID in Postgres
 - [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a Discord card
-- [ ] n8n: draft the reply with Claude
-- [ ] n8n: human approval in Slack
+- [ ] Email link in the Monday item and the Discord card (Graph `webLink`, opens only for people with access to `quotes@`)
+- [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
+- [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
+- [ ] Gateway drafts the reply with Claude
+- [ ] Human approval with buttons (Discord bot or Slack Socket Mode, no public URL); today the Discord card only notifies
 - [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC
 - [ ] Every step writes to the audit log
 - [ ] Eval set of sample emails, including prompt injection attempts
@@ -29,12 +32,16 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 ## v0.2: the agent is guarded
 
 - [x] `hr@` shared mailbox outside NHI 1 scope, target of negative tests; JML itself is a separate project ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
-- [ ] Monday and Slack tokens read from Key Vault at runtime, kept in memory only
-- [ ] All tool calls from n8n go through the gateway; n8n holds no tool credentials
-- [ ] Gateway policy in code: allowed boards per NHI, NHI 1 never touches the JML board, deterministic pricing
-- [ ] Gateway idempotency and audit for every action
-- [ ] Gateway runs as a systemd service under `svc-dial-agent`
-- [ ] Negative tests per layer, including a prompt injection that tries to reach the JML board
+- [x] Monday token, Discord webhook, HMAC secret and Postgres password read from Key Vault at start, kept in memory only; each secret scoped to TR-Main's managed identity
+- [ ] Slack token from Key Vault, if Slack replaces Discord for approvals
+- [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
+- [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
+- [ ] Deterministic pricing and the 24-hour rule in code
+- [x] Gateway idempotency and audit for every current action
+- [x] Gateway runs as a systemd service under `svc-dial-agent`, deployed with `scripts/deploy.sh`
+- [x] Negative tests per layer, including a prompt injection that tries to reach the JML board ([security-model.md](security-model.md), 2026-12-19)
+- [ ] Pin the Monday API version header
+- [ ] TR-Main SSH with keys only (`PasswordAuthentication no`)
 
 ## v1.0: the portfolio is ready
 
