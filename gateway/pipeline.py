@@ -47,9 +47,10 @@ class Pipeline:
             {"category": category, "confidence": result.get("confidence"), "injection_suspected": injection},
         )
         if category == NEEDS_REVIEW or injection:
-            self._discord.needs_review(message)
+            reason = "possible prompt injection" if injection else "classifier output failed validation"
+            self._discord.needs_review(message, reason)
             self._store.finish(message_id, "pending_review", category)
-            self._store.audit("review_requested", "ok", message_id)
+            self._store.audit("review_requested", "ok", message_id, {"reason": reason})
             return "pending_review"
         board_key = route(category)
         if board_key is None:

@@ -20,7 +20,7 @@ class DiscordNotifier:
         self._webhook_url = webhook_url
         self._client = client
 
-    def needs_review(self, message: dict) -> None:
+    def needs_review(self, message: dict, reason: str) -> None:
         sender = ((message.get("from") or {}).get("emailAddress") or {}).get("address")
         subject = printable(message.get("subject")).strip()[:MAX_TITLE_LENGTH] or "(no subject)"
         payload = {
@@ -28,7 +28,7 @@ class DiscordNotifier:
             "embeds": [
                 {
                     "title": f"Needs review: {subject}",
-                    "description": "The classifier could not produce a valid result. Review this email in quotes@.",
+                    "description": f"Reason: {reason}. Review this email in quotes@.",
                     "fields": [
                         {"name": "From", "value": _code(sender)},
                         {"name": "Received", "value": _code(message.get("receivedDateTime"))},

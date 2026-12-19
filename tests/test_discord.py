@@ -25,7 +25,7 @@ def test_card_cannot_mention_and_neutralizes_backticks():
         seen.append(request)
         return httpx.Response(204)
 
-    _notifier(handler).needs_review(MESSAGE)
+    _notifier(handler).needs_review(MESSAGE, "possible prompt injection")
 
     assert str(seen[0].url) == WEBHOOK
     payload = json.loads(seen[0].content)
@@ -33,6 +33,7 @@ def test_card_cannot_mention_and_neutralizes_backticks():
     assert "content" not in payload
     embed = payload["embeds"][0]
     assert "\n" not in embed["title"]
+    assert embed["description"].startswith("Reason: possible prompt injection.")
     assert {field["name"]: field["value"] for field in embed["fields"]} == {
         "From": "`a'b@example.com`",
         "Received": "`2026-12-18T10:00:00Z`",
@@ -45,5 +46,5 @@ def test_error_does_not_leak_webhook_url():
         return httpx.Response(404, text="Unknown Webhook")
 
     with pytest.raises(DiscordError) as exc:
-        _notifier(handler).needs_review(MESSAGE)
+        _notifier(handler).needs_review(MESSAGE, "x")
     assert str(exc.value) == "HTTP 404"

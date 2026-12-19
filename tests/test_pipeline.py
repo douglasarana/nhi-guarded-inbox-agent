@@ -54,8 +54,8 @@ class FakeDiscord:
     def __init__(self):
         self.cards = []
 
-    def needs_review(self, message):
-        self.cards.append(message["internetMessageId"])
+    def needs_review(self, message, reason):
+        self.cards.append((message["internetMessageId"], reason))
 
 
 def message(message_id):
@@ -88,7 +88,7 @@ def test_routes_each_message_to_its_action():
     assert reader.calls == [(POLL_LIMIT, True)]
     assert counts == {"done": 2, "pending_review": 1, "skipped": 1}
     assert monday.tasks == [("sales_quotes", "<q>"), ("disputes_billing", "<d>")]
-    assert discord.cards == ["<r>"]
+    assert discord.cards == [("<r>", "classifier output failed validation")]
     assert store.finished["<q>"] == ("done", "external_new_quote", "sales_quotes", "item-1")
     assert store.finished["<hr>"][0] == "skipped"
 
@@ -103,7 +103,7 @@ def test_suspected_injection_goes_to_review_not_monday():
     counts, _, monday, discord, _ = run([message("<q>")], {"<q>": result("external_new_quote", injection=True)})
     assert counts == {"pending_review": 1}
     assert monday.tasks == []
-    assert discord.cards == ["<q>"]
+    assert discord.cards == [("<q>", "possible prompt injection")]
 
 
 def test_failure_is_recorded_and_next_message_still_runs():
@@ -113,7 +113,7 @@ def test_failure_is_recorded_and_next_message_still_runs():
     assert counts == {"failed": 1, "pending_review": 1}
     assert store.finished["<a>"][0] == "failed"
     assert ("processing_failed", "error", "<a>") in store.audits
-    assert discord.cards == ["<b>"]
+    assert discord.cards == [("<b>", "classifier output failed validation")]
 
 
 def test_message_without_id_is_skipped_without_claim():
