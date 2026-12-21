@@ -2,7 +2,7 @@ import pytest
 
 from gateway import policy
 from gateway.classifier import load_schema
-from gateway.policy import JML_BOARD_ID, PolicyError, allowed_board, route
+from gateway.policy import JML_BOARD_ID, PolicyError, allowed_board, email_link, route
 
 CATEGORIES = [name.removeprefix("variant_") for name in load_schema()["$defs"] if name.startswith("variant_")]
 
@@ -34,3 +34,33 @@ def test_jml_rejected_even_if_added_to_allowlist(monkeypatch):
     monkeypatch.setitem(policy.BOARDS, "jml", {"id": JML_BOARD_ID, "message_id": "t", "summary": "s"})
     with pytest.raises(PolicyError):
         allowed_board("jml")
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://outlook.office365.com/owa/?ItemID=AAMk&viewmodel=ReadMessageItem",
+        "https://outlook.office.com/mail/id/AAMk",
+    ],
+)
+def test_outlook_link_accepted(link):
+    assert email_link(link) == link
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        None,
+        "",
+        "http://outlook.office365.com/owa/",
+        "https://outlook.office365.com.evil.example/owa/",
+        "https://evil.example@outlook.office365.com/owa/",
+        "https://outlook.office365.com:8443/owa/",
+        "https://outlook.office365.com:bad/owa/",
+        "javascript:alert(1)//outlook.office365.com",
+        "https://outlook.office365.com/owa/\n[x](https://evil.example)",
+        "https://outlook.office365.com/owa/ x",
+    ],
+)
+def test_untrusted_link_rejected(link):
+    assert email_link(link) is None

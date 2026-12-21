@@ -2,7 +2,7 @@ import json
 
 import httpx
 
-from gateway.policy import allowed_board
+from gateway.policy import allowed_board, email_link
 from gateway.read_latest import printable
 
 MONDAY_URL = "https://api.monday.com/v2"
@@ -28,9 +28,12 @@ class MondayClient:
         self._token = token
         self._client = client
 
-    def create_task(self, board_key: str, name: str, message_id: str, summary: str) -> str:
+    def create_task(self, board_key: str, name: str, message_id: str, summary: str, web_link: object) -> str:
         board = allowed_board(board_key)
         values = {board["message_id"]: monday_message_id(message_id), board["summary"]: {"text": summary}}
+        link = email_link(web_link)
+        if link:
+            values[board["link"]] = {"url": link, "text": "Open email"}
         if "priority" in board:
             column, label = board["priority"]
             values[column] = {"label": label}
