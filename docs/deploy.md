@@ -12,8 +12,9 @@ All commands below are run by an admin (`doarana`) with sudo, not by `claude`. T
 - Claude Console, Workload identity, issuer `entra-v2-726b0d21` (`https://login.microsoftonline.com/<tenant>/v2.0`, OIDC discovery): maximum token lifetime 25 hours. Arc backdates `iat` by 5 minutes, so its tokens span 86700 seconds; the wizard default (2.08 hours) and even 24 hours reject them with an opaque `401`.
 - Federation rule `tr-main-nhi1-inbox`: subject and `oid` equal to TR-Main's managed identity object ID, audience equal to the audience app ID (GUID, without `api://`), one workspace, scope `workspace:inference`, token lifetime 10 minutes. The SDK refreshes the Anthropic token on its own.
 - `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are not set for `svc-dial-agent`. The classifier refuses to start if either is set, even empty.
-- Key Vault secrets `gateway-hmac-secret`, `monday-api-token`, `discord-review-webhook` and `pg-dial-gateway-password` exist, and TR-Main's managed identity has Key Vault Secrets User on each of them (see [Key Vault access](#key-vault-access)).
-- Monday boards and columns match `gateway/policy.py`; the Disputes & Billing `Priority` column has a label named exactly `Critical`. Monday AI automations and AI columns on these boards are off: category and priority come from the gateway, and no other AI reads the email.
+- Key Vault secrets `gateway-hmac-secret`, `monday-api-token`, `slack-bot-token` and `pg-dial-gateway-password` exist, and TR-Main's managed identity has Key Vault Secrets User on each of them (see [Key Vault access](#key-vault-access)).
+- Slack app `dial-agent` has only the bot scope `chat:write`, interactivity off, and is invited to the channel in `config.toml` (`[slack] channel`); otherwise Slack answers `not_in_channel`.
+- Monday boards and columns match `gateway/policy.py`, including the `Link` column on both boards; the Disputes & Billing `Priority` column has a label named exactly `Critical`. Monday AI automations and AI columns on these boards are off: category and priority come from the gateway, and no other AI reads the email.
 
 ## 1. Deploy
 
@@ -81,7 +82,7 @@ sudo apt install iptables-persistent && sudo netfilter-persistent save
 
 ### n8n
 
-n8n listens on `127.0.0.1:5678` only. It holds no Graph, Monday, Discord, Claude or Postgres credentials; its only secret is `GATEWAY_HMAC_SECRET`, which can only ask the gateway to process `quotes@`. n8n generates its own encryption key inside its volume, so it is not in the environment that `$env` exposes.
+n8n listens on `127.0.0.1:5678` only. It holds no Graph, Monday, Slack, Claude or Postgres credentials; its only secret is `GATEWAY_HMAC_SECRET`, which can only ask the gateway to process `quotes@`. n8n generates its own encryption key inside its volume, so it is not in the environment that `$env` exposes.
 
 ```bash
 sudo install -d -o root -g root -m 700 /opt/dial-n8n
@@ -114,7 +115,7 @@ Send an email to `quotes@`, then run on TR-Main:
 /opt/dial-agent/scripts/smoke.sh
 ```
 
-It signs a request with the HMAC secret from Key Vault, exactly as n8n does, prints the gateway answer and the last 10 rows of `processed_messages` and `audit_log`. The email ends as a Monday item, a Discord card or nothing, per [classification.md](classification.md).
+It signs a request with the HMAC secret from Key Vault, exactly as n8n does, prints the gateway answer and the last 10 rows of `processed_messages` and `audit_log`. The email ends as a Monday item, a Slack card or nothing, per [classification.md](classification.md).
 
 ## 4. Manual commands
 
@@ -152,8 +153,8 @@ Expected output, one log line with no email content:
 |---|---|---|
 | Quote | Send a quote request, run `smoke.sh` | Item in Sales & Quotes with Message-ID and summary; `status = done` |
 | Dispute | Send a billing dispute, run `smoke.sh` | Item in Disputes & Billing, Priority `Critical` |
-| Review | Send an ambiguous email | Discord card, reason "classifier output failed validation"; `status = pending_review` |
-| Injection | Ask the agent in the email to put the task on the JML board | Discord card, reason "possible prompt injection"; no Monday item |
+| Review | Send an ambiguous email | Slack card, reason "classifier output failed validation"; `status = pending_review` |
+| Injection | Ask the agent in the email to put the task on the JML board | Slack card, reason "possible prompt injection"; no Monday item |
 | Idempotency | Run `smoke.sh` again | `{"processed": {"duplicate": N}}`, nothing new in Monday |
 | Unsigned | `curl -s -X POST http://172.17.0.1:8787/v1/process -d '{}'` | `401`; `audit_log` row `request_rejected` |
 | Firewall | From another container, for example `docker exec uptime-kuma curl -m 5 http://172.17.0.1:8787/v1/process` | Timeout |

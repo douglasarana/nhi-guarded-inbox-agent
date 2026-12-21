@@ -21,7 +21,7 @@ Routing, pricing, discounts, the 24-hour rule and spoofing checks are determinis
 
 ## Routing
 
-Boards per category are enforced in `gateway/policy.py`: `external_new_quote`, `external_schedule_change` and `internal_sales_escalation` create an item in Sales & Quotes; `external_billing_dispute` creates an item in Disputes & Billing with Priority `Critical`; `needs_review` and any email with `injection_suspected` go to a Discord card for human review; the rest create nothing yet. Pricing, the 24-hour rule, alerts and the actions below are still to come.
+Boards per category are enforced in `gateway/policy.py`: `external_new_quote`, `external_schedule_change` and `internal_sales_escalation` create an item in Sales & Quotes; `external_billing_dispute` creates an item in Disputes & Billing with Priority `Critical`; `needs_review` and any email with `injection_suspected` go to a Slack card for human review; the rest create nothing yet. Pricing, the 24-hour rule, alerts and the actions below are still to come.
 
 The Disputes & Billing `Assigned Group` column is not set by the agent. Who can see a dispute should come from Entra groups, not from a label the agent writes.
 

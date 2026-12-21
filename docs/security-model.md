@@ -12,7 +12,7 @@ Four independent layers. Each one stops a different attack, so a single failure 
 ## Credentials
 
 - NHIs authenticate with a certificate whose private key is non-exportable in Key Vault. The gateway signs the client assertion with the Key Vault sign operation.
-- The Monday token, the Discord review webhook, the HMAC secret shared with n8n and the `dial_gateway` Postgres password are Key Vault secrets, read once at gateway start and kept in memory only.
+- The Monday token, the Slack bot token (`chat:write` only), the HMAC secret shared with n8n and the `dial_gateway` Postgres password are Key Vault secrets, read once at gateway start and kept in memory only.
 - n8n holds no tool credentials. Its only secret is the HMAC key, which can only ask the gateway to process `quotes@`: it cannot choose boards, read mail or get email content back.
 - The Claude API has no API key. The Arc managed identity's Entra token is exchanged through Workload Identity Federation for an Anthropic token scoped to `workspace:inference` that lives 10 minutes. The federation rule only accepts TR-Main's managed identity object ID.
 - `quotes@` is a shared mailbox with no license and no sign-in. Setup: [`infra/exchange-rbac.ps1`](../infra/exchange-rbac.ps1).
@@ -58,7 +58,8 @@ On 2026-12-19, with the gateway service, Postgres and n8n deployed per [deploy.m
 - `POST /v1/process` needs `X-Gateway-Timestamp` and `X-Gateway-Signature` (HMAC-SHA256 over `timestamp.METHOD.path.body`). Missing, wrong, older or newer than 5 minutes, or replayed: `401`, written to `audit_log`.
 - The gateway listens on the Docker bridge IP; a host firewall lets only the n8n subnet reach the port. The two UFW rules for the port sit at the top, so broader homelab rules cannot match first.
 - Category to board is a table in `gateway/policy.py`. The LLM picks a category from a closed list; it never names a board. The Monday client rejects any board outside the allowlist and the JML board by ID, before any request.
-- `needs_review` and any email with `injection_suspected` go to a Discord card for a human, never to Monday. Cards disable mentions.
+- `needs_review` and any email with `injection_suspected` go to a Slack card for a human, never to Monday. Email fields are sent as Slack `plain_text`, so an email cannot mention anyone or add links. Results dated 2026-12-19 above used Discord, which Slack replaced on 2026-12-21.
+- The email link in Monday and Slack is the Graph `webLink`, used only if it is an `https` URL on `outlook.office365.com` or `outlook.office.com`. It opens only for people with access to `quotes@`; it is never sent to Claude.
 - Message-ID is claimed in Postgres before any action, so reruns create no duplicates. `audit_log` is append-only for the gateway role.
 
 ## Assumptions

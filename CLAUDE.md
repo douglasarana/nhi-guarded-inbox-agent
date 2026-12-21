@@ -9,12 +9,12 @@ Portfolio project: AI automation + non-human identity.
 - Homelab TR-Main (Ubuntu + Docker): n8n (`infra/n8n`) and the gateway's own Postgres (`infra/postgres`); Mailpit (catches outgoing mail; development and evaluation only) is planned, not installed.
 - Tenant domain: `dialcleaning.onmicrosoft.com`.
 - TR-Main is registered in Azure Arc (managed identity). Only `svc-dial-agent` (sole member of `himds`) can use it.
-- Key Vault: NHIs authenticate with a certificate whose private key is non-exportable; the gateway signs the client assertion with the Key Vault sign operation. The Monday token, Discord review webhook, n8n HMAC secret and Postgres password are Key Vault secrets read at start and kept in memory only; the Slack token will be too.
+- Key Vault: NHIs authenticate with a certificate whose private key is non-exportable; the gateway signs the client assertion with the Key Vault sign operation. The Monday token, Slack bot token, n8n HMAC secret and Postgres password are Key Vault secrets read at start and kept in memory only.
 - Entra ID: one app registration per NHI.
   - NHI 1 (quotes): reads `quotes@` through Microsoft Graph. Zero Graph permissions in Entra; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox (`infra/exchange-rbac.ps1`).
 - Out of scope: JML (joiner, mover, leaver) is a separate project driven by the HR system. This agent never touches Entra. `hr@` exists here only as a mailbox outside NHI 1 scope, used in negative tests (`infra/exchange-hr-mailbox.ps1`).
-- SaaS: Claude API, Monday.com (tasks), Slack (approvals).
-- Gateway (`gateway/`, Python): the only door from n8n to the tools. `python -m gateway.server` serves `POST /v1/process`, HMAC-signed by n8n: it reads recent `quotes@` messages as NHI 1, dedupes by Message-ID in Postgres, classifies with Claude, creates a Monday task on an allowlisted board (never JML) or a Discord review card, and audits every step.
+- SaaS: Claude API, Monday.com (tasks), Slack (review cards now, approvals later; bot `dial-agent`, `chat:write` only, channel in `config.toml`).
+- Gateway (`gateway/`, Python): the only door from n8n to the tools. `python -m gateway.server` serves `POST /v1/process`, HMAC-signed by n8n: it reads recent `quotes@` messages as NHI 1, dedupes by Message-ID in Postgres, classifies with Claude, creates a Monday task on an allowlisted board (never JML) or a Slack review card, and audits every step.
 - Claude API: no API key. Workload Identity Federation exchanges an Entra token from the Arc managed identity (audience in `config.toml`, `[classifier]`) for a short-lived Anthropic token. The gateway refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set.
 
 ## Security model
@@ -32,8 +32,9 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 
 ## Current status
 - v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, deployed and verified on TR-Main on 2026-12-17, with negative tests in [docs/security-model.md](docs/security-model.md).
-- Deployed and verified on TR-Main on 2026-12-19: n8n polls the gateway with HMAC, the gateway dedupes in Postgres, creates Monday tasks on allowlisted boards or Discord review cards, and audits every step; positive and negative tests in [docs/security-model.md](docs/security-model.md). Deploy with `scripts/deploy.sh`, test with `scripts/smoke.sh`.
-- Next steps: email link column in Monday and Discord (Graph `webLink`), sweeper for messages stuck in `processing`, nightly `pg_dump`. Then reply draft, approval with buttons and send.
+- Deployed and verified on TR-Main on 2026-12-19: n8n polls the gateway with HMAC, the gateway dedupes in Postgres, creates Monday tasks on allowlisted boards or review cards (Discord then; Slack since 2026-12-21), and audits every step; positive and negative tests in [docs/security-model.md](docs/security-model.md). Deploy with `scripts/deploy.sh`, test with `scripts/smoke.sh`.
+- Done in code on 2026-12-21, not yet deployed: Slack replaces Discord for review cards; Monday Link column and Slack card carry the Graph `webLink`, validated as an Outlook URL.
+- Next steps: deploy and verify Slack and the email link, prompt-injection demo emails and `scripts/demo.sh`, sweeper for messages stuck in `processing`, nightly `pg_dump`. Then reply draft, approval with buttons and send.
 
 ## How we work here
 - Tests: `.venv/bin/python -m pytest -q` (local venv, ignored by git).

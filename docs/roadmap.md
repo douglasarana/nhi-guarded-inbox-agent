@@ -19,12 +19,12 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Postgres schema: processed messages keyed by Message-ID, audit log
 - [x] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
 - [x] Gateway dedupes by Message-ID in Postgres
-- [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a Discord card
-- [ ] Email link in the Monday item and the Discord card (Graph `webLink`, opens only for people with access to `quotes@`)
+- [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a review card (Discord until 2026-12-21, now Slack)
+- [ ] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
 - [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
 - [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
 - [ ] Gateway drafts the reply with Claude
-- [ ] Human approval with buttons (Discord bot or Slack Socket Mode, no public URL); today the Discord card only notifies
+- [ ] Human approval with buttons (Slack Socket Mode, no public URL); today the Slack card only notifies
 - [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC
 - [ ] Every step writes to the audit log
 - [ ] Eval set of sample emails, including prompt injection attempts
@@ -33,7 +33,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 
 - [x] `hr@` shared mailbox outside NHI 1 scope, target of negative tests; JML itself is a separate project ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
 - [x] Monday token, Discord webhook, HMAC secret and Postgres password read from Key Vault at start, kept in memory only; each secret scoped to TR-Main's managed identity
-- [ ] Slack token from Key Vault, if Slack replaces Discord for approvals
+- [ ] Slack bot token (`chat:write` only) read from Key Vault, scoped to TR-Main's managed identity; delete the old `discord-review-webhook` secret and its role
 - [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
 - [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
 - [ ] Deterministic pricing and the 24-hour rule in code
