@@ -35,7 +35,7 @@ def test_latest_message_request_and_parse():
     assert dict(request.url.params) == {
         "$top": "1",
         "$orderby": "receivedDateTime desc",
-        "$select": "subject,from,receivedDateTime,internetMessageId",
+        "$select": "subject,from,receivedDateTime,internetMessageId,webLink",
     }
     assert request.headers["Authorization"] == "Bearer tok"
     assert "Prefer" not in request.headers
@@ -49,7 +49,7 @@ def test_latest_message_with_body_asks_for_text():
         return httpx.Response(200, json={"value": []})
 
     _reader(handler).latest_message(include_body=True)
-    assert seen[0].url.params["$select"] == "subject,from,receivedDateTime,internetMessageId,body"
+    assert seen[0].url.params["$select"] == "subject,from,receivedDateTime,internetMessageId,webLink,body"
     assert seen[0].headers["Prefer"] == 'outlook.body-content-type="text"'
 
 

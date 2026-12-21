@@ -25,7 +25,7 @@ class GraphReader:
         return messages[0] if messages else None
 
     def recent_messages(self, limit: int, include_body: bool = False) -> list[dict]:
-        fields = "subject,from,receivedDateTime,internetMessageId"
+        fields = "subject,from,receivedDateTime,internetMessageId,webLink"
         headers = {"Authorization": f"Bearer {self._token_provider.get_token()}"}
         if include_body:
             fields += ",body"
