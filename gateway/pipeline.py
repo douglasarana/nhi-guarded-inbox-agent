@@ -2,26 +2,26 @@ import logging
 from collections import Counter
 
 from gateway.classifier import NEEDS_REVIEW
-from gateway.discord import DiscordError
 from gateway.graph import GraphError
 from gateway.monday import MondayError
 from gateway.policy import PolicyError, route
 from gateway.read_latest import printable
+from gateway.slack import SlackError
 
 POLL_LIMIT = 10
 MAX_DETAIL_LENGTH = 300
-DESCRIBED_ERRORS = (MondayError, DiscordError, GraphError, PolicyError)
+DESCRIBED_ERRORS = (MondayError, SlackError, GraphError, PolicyError)
 
 log = logging.getLogger("gateway.pipeline")
 
 
 class Pipeline:
-    def __init__(self, reader, classifier, store, monday, discord):
+    def __init__(self, reader, classifier, store, monday, slack):
         self._reader = reader
         self._classifier = classifier
         self._store = store
         self._monday = monday
-        self._discord = discord
+        self._slack = slack
 
     def run(self) -> dict:
         messages = self._reader.recent_messages(POLL_LIMIT, include_body=True)
@@ -55,7 +55,7 @@ class Pipeline:
         )
         if category == NEEDS_REVIEW or injection:
             reason = "possible prompt injection" if injection else "classifier output failed validation"
-            self._discord.needs_review(message, reason)
+            self._slack.needs_review(message, reason)
             self._store.finish(message_id, "pending_review", category)
             self._store.audit("review_requested", "ok", message_id, {"reason": reason})
             return "pending_review"

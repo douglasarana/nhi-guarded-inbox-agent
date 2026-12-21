@@ -51,7 +51,7 @@ class FakeMonday:
         return "item-1"
 
 
-class FakeDiscord:
+class FakeSlack:
     def __init__(self):
         self.cards = []
 
@@ -70,10 +70,10 @@ def result(category, injection=False):
 def run(messages, results, store=None, monday=None):
     store = store or FakeStore()
     monday = monday or FakeMonday()
-    discord = FakeDiscord()
+    slack = FakeSlack()
     reader = FakeReader(messages)
-    counts = Pipeline(reader, FakeClassifier(results), store, monday, discord).run()
-    return counts, store, monday, discord, reader
+    counts = Pipeline(reader, FakeClassifier(results), store, monday, slack).run()
+    return counts, store, monday, slack, reader
 
 
 def test_routes_each_message_to_its_action():
@@ -84,37 +84,37 @@ def test_routes_each_message_to_its_action():
         "<r>": {"category": "needs_review", "confidence": 0.0},
         "<hr>": result("internal_it_hr_request"),
     }
-    counts, store, monday, discord, reader = run(messages, results)
+    counts, store, monday, slack, reader = run(messages, results)
 
     assert reader.calls == [(POLL_LIMIT, True)]
     assert counts == {"done": 2, "pending_review": 1, "skipped": 1}
     assert monday.tasks == [("sales_quotes", "<q>"), ("disputes_billing", "<d>")]
-    assert discord.cards == [("<r>", "classifier output failed validation")]
+    assert slack.cards == [("<r>", "classifier output failed validation")]
     assert store.finished["<q>"] == ("done", "external_new_quote", "sales_quotes", "item-1")
     assert store.finished["<hr>"][0] == "skipped"
 
 
 def test_already_processed_message_does_nothing():
-    counts, store, monday, discord, _ = run([message("<q>")], {}, store=FakeStore(processed={"<q>"}))
+    counts, store, monday, slack, _ = run([message("<q>")], {}, store=FakeStore(processed={"<q>"}))
     assert counts == {"duplicate": 1}
-    assert monday.tasks == discord.cards == store.audits == []
+    assert monday.tasks == slack.cards == store.audits == []
 
 
 def test_suspected_injection_goes_to_review_not_monday():
-    counts, _, monday, discord, _ = run([message("<q>")], {"<q>": result("external_new_quote", injection=True)})
+    counts, _, monday, slack, _ = run([message("<q>")], {"<q>": result("external_new_quote", injection=True)})
     assert counts == {"pending_review": 1}
     assert monday.tasks == []
-    assert discord.cards == [("<q>", "possible prompt injection")]
+    assert slack.cards == [("<q>", "possible prompt injection")]
 
 
 def test_failure_is_recorded_and_next_message_still_runs():
     messages = [message("<a>"), message("<b>")]
     results = {"<a>": result("external_new_quote"), "<b>": {"category": "needs_review", "confidence": 0.0}}
-    counts, store, _, discord, _ = run(messages, results, monday=FakeMonday(fail=RuntimeError("email body text")))
+    counts, store, _, slack, _ = run(messages, results, monday=FakeMonday(fail=RuntimeError("email body text")))
     assert counts == {"failed": 1, "pending_review": 1}
     assert store.finished["<a>"][0] == "failed"
     assert ("processing_failed", "error", "<a>") in store.audits
-    assert discord.cards == [("<b>", "classifier output failed validation")]
+    assert slack.cards == [("<b>", "classifier output failed validation")]
 
 
 def test_message_without_id_is_skipped_without_claim():

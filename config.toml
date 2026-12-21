@@ -24,8 +24,11 @@ port = 5432
 dbname = "dial_agent"
 user = "dial_gateway"
 
+[slack]
+channel = "C0D02E0HCEL"
+
 [secrets]
 hmac = "gateway-hmac-secret"
 monday = "monday-api-token"
-discord = "discord-review-webhook"
+slack = "slack-bot-token"
 database = "pg-dial-gateway-password"

@@ -14,11 +14,11 @@ from gateway.auth import GraphTokenProvider
 from gateway.classifier import load_schema
 from gateway.config import load_classifier_settings, load_service_settings, load_settings
 from gateway.db import Store
-from gateway.discord import DiscordNotifier
 from gateway.graph import GraphReader
 from gateway.monday import MondayClient
 from gateway.pipeline import Pipeline
 from gateway.signature import SignatureError, Verifier
+from gateway.slack import SlackNotifier
 from gateway.vault import load_secrets
 
 PROCESS_PATH = "/v1/process"
@@ -96,14 +96,14 @@ def main() -> int:
     reader = GraphReader(GraphTokenProvider(settings, KeyVaultSigner(settings.key_id, credential)), settings.mailbox, http)
     classifier = AnthropicClassifier(build_client(classifier_settings), classifier_settings.model, schema)
     monday = MondayClient(secrets["monday"], http)
-    discord = DiscordNotifier(secrets["discord"], http)
+    slack = SlackNotifier(secrets["slack"], service.slack["channel"], http)
 
     def connect():
         return psycopg.connect(**service.database, password=secrets["database"], autocommit=True)
 
     def run_pipeline():
         with connect() as conn:
-            return Pipeline(reader, classifier, Store(conn, ACTOR), monday, discord).run()
+            return Pipeline(reader, classifier, Store(conn, ACTOR), monday, slack).run()
 
     def audit(event, outcome, message_id=None, details=None):
         with connect() as conn:

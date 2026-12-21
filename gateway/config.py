@@ -100,7 +100,8 @@ def load_classifier_settings(
 SERVICE_TABLES = {
     "server": ("host", "port"),
     "database": ("host", "port", "dbname", "user"),
-    "secrets": ("hmac", "monday", "discord", "database"),
+    "slack": ("channel",),
+    "secrets": ("hmac", "monday", "slack", "database"),
 }
 
 
@@ -108,6 +109,7 @@ SERVICE_TABLES = {
 class ServiceSettings:
     server: dict
     database: dict
+    slack: dict
     secrets: dict
 
 

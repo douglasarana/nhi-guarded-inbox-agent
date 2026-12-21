@@ -11,7 +11,7 @@ NODES = {node["name"]: node for node in WORKFLOW["nodes"]}
 def test_workflow_holds_no_credentials_or_secrets():
     text = WORKFLOW_PATH.read_text()
     assert all("credentials" not in node for node in WORKFLOW["nodes"])
-    for marker in ("Authorization", "Bearer", "api.monday.com", "graph.microsoft.com", "discord.com", "sk-ant"):
+    for marker in ("Authorization", "Bearer", "api.monday.com", "graph.microsoft.com", "slack.com", "xoxb-", "sk-ant"):
         assert marker not in text
 
 
