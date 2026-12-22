@@ -44,10 +44,10 @@ class FakeMonday:
         self.fail = fail
         self.tasks = []
 
-    def create_task(self, board_key, name, message_id, summary, web_link):
+    def create_task(self, board_key, message, result):
         if self.fail:
             raise self.fail
-        self.tasks.append((board_key, message_id))
+        self.tasks.append((board_key, message["internetMessageId"]))
         return "item-1"
 
 

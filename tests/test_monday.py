@@ -7,10 +7,28 @@ from gateway.monday import MondayClient, MondayError
 from gateway.policy import PolicyError
 
 LINK = "https://outlook.office365.com/owa/?ItemID=AAMk%2Fx&exvsurl=1&viewmodel=ReadMessageItem"
+MESSAGE = {
+    "internetMessageId": "<a@x>",
+    "subject": "Quote",
+    "from": {"emailAddress": {"address": "jane@maple.example"}},
+    "webLink": LINK,
+}
+DETAILS = {"sq_ft": 1800, "service_code": "RES-STD"}
 
 
 def _client(handler):
     return MondayClient("monday-token", httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def _values(board_key, message, result):
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"data": {"create_item": {"id": "1"}}})
+
+    _client(handler).create_task(board_key, message, result)
+    return json.loads(json.loads(seen[0].content)["variables"]["values"])
 
 
 def test_create_task_on_allowed_board():
@@ -20,9 +38,9 @@ def test_create_task_on_allowed_board():
         seen.append(request)
         return httpx.Response(200, json={"data": {"create_item": {"id": "987"}}})
 
-    item_id = _client(handler).create_task(
-        "disputes_billing", "Invoice\nwrong" + "x" * 300, "<a@x>", "Charged twice", LINK
-    )
+    message = {**MESSAGE, "subject": "Invoice\nwrong" + "x" * 300}
+    result = {"category": "external_billing_dispute", "summary": "Charged twice", "details": {}}
+    item_id = _client(handler).create_task("disputes_billing", message, result)
 
     assert item_id == "987"
     request = seen[0]
@@ -35,21 +53,46 @@ def test_create_task_on_allowed_board():
     assert json.loads(variables["values"]) == {
         "text_mma5wa7x": "a@x",
         "long_text_mma5awck": {"text": "Charged twice"},
+        "color_mm9xc44f": {"label": "Open"},
         "color_mma5m0n4": {"label": "Critical"},
         "link_mma8325d": {"url": LINK, "text": "Open email"},
+        "text_mm9x6jcb": "jane@maple.example",
     }
 
 
-def test_untrusted_link_is_dropped():
-    seen = []
+def test_new_quote_fills_details():
+    values = _values("sales_quotes", MESSAGE, {"category": "external_new_quote", "summary": "s", "details": DETAILS})
 
-    def handler(request):
-        seen.append(request)
-        return httpx.Response(200, json={"data": {"create_item": {"id": "1"}}})
+    assert values == {
+        "text_mma5he7c": "a@x",
+        "long_text_mma56v7t": {"text": "s"},
+        "color_mm9xds9": {"label": "New"},
+        "link_mma6ez9": {"url": LINK, "text": "Open email"},
+        "text_mm9xz575": "jane@maple.example",
+        "numeric_mm9xw4p8": "1800",
+        "dropdown_mm9xp9x4": {"labels": ["RES-STD"]},
+    }
 
-    _client(handler).create_task("sales_quotes", "Quote", "<a@x>", "", "https://evil.example/owa")
 
-    assert "link_mma6ez9" not in json.loads(json.loads(seen[0].content)["variables"]["values"])
+def test_sales_escalation_is_high_priority():
+    values = _values("sales_quotes", MESSAGE, {"category": "internal_sales_escalation", "details": {}})
+
+    assert values["color_mm9xypzc"] == {"label": "High"}
+
+
+@pytest.mark.parametrize(
+    ("message", "details"),
+    [
+        ({**MESSAGE, "webLink": "https://evil.example/owa", "from": None}, {"sq_ft": 0, "service_code": "JML"}),
+        ({**MESSAGE, "webLink": None, "from": {"emailAddress": {"address": "no-at-sign"}}}, {"sq_ft": True}),
+        ({**MESSAGE, "webLink": None, "from": {"emailAddress": {"address": "a b@x"}}}, {"sq_ft": "1800"}),
+        ({**MESSAGE, "webLink": None, "from": {}}, {"sq_ft": -5, "service_code": "res-std"}),
+    ],
+)
+def test_untrusted_values_are_left_out(message, details):
+    values = _values("sales_quotes", message, {"category": "external_new_quote", "details": details})
+
+    assert set(values) == {"text_mma5he7c", "long_text_mma56v7t", "color_mm9xds9"}
 
 
 def test_disallowed_board_sends_nothing():
@@ -57,7 +100,7 @@ def test_disallowed_board_sends_nothing():
         raise AssertionError("no request expected")
 
     with pytest.raises(PolicyError):
-        _client(handler).create_task("jml", "Offboard user", "<a@x>", "", None)
+        _client(handler).create_task("jml", MESSAGE, {"category": "external_new_quote"})
 
 
 def test_graphql_error_raises():
@@ -65,7 +108,7 @@ def test_graphql_error_raises():
         return httpx.Response(200, json={"errors": [{"message": "Column not found"}]})
 
     with pytest.raises(MondayError, match="Column not found"):
-        _client(handler).create_task("sales_quotes", "Quote", "<a@x>", "", None)
+        _client(handler).create_task("sales_quotes", MESSAGE, {"category": "external_new_quote"})
 
 
 def test_http_error_reports_status_only():
@@ -73,5 +116,5 @@ def test_http_error_reports_status_only():
         return httpx.Response(401, text="token monday-token invalid")
 
     with pytest.raises(MondayError) as exc:
-        _client(handler).create_task("sales_quotes", "Quote", "<a@x>", "", None)
+        _client(handler).create_task("sales_quotes", MESSAGE, {"category": "external_new_quote"})
     assert str(exc.value) == "HTTP 401"

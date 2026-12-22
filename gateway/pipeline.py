@@ -64,9 +64,7 @@ class Pipeline:
             self._store.finish(message_id, "skipped", category)
             self._store.audit("no_action", "ok", message_id, {"category": category})
             return "skipped"
-        item_id = self._monday.create_task(
-            board_key, message.get("subject"), message_id, result.get("summary") or "", message.get("webLink")
-        )
+        item_id = self._monday.create_task(board_key, message, result)
         self._store.finish(message_id, "done", category, board_key, item_id)
         self._store.audit("task_created", "ok", message_id, {"board": board_key, "item_id": item_id})
         return "done"

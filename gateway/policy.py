@@ -9,17 +9,26 @@ BOARDS = {
         "message_id": "text_mma5he7c",
         "summary": "long_text_mma56v7t",
         "link": "link_mma6ez9",
+        "sender": "text_mm9xz575",
+        "status": ("color_mm9xds9", "New"),
+        "priority": ("color_mm9xypzc", {"internal_sales_escalation": "High"}),
+        "sq_ft": "numeric_mm9xw4p8",
+        "service_code": "dropdown_mm9xp9x4",
     },
     DISPUTES_BILLING: {
         "id": 18443555766,
         "message_id": "text_mma5wa7x",
         "summary": "long_text_mma5awck",
         "link": "link_mma8325d",
-        "priority": ("color_mma5m0n4", "Critical"),
+        "sender": "text_mm9x6jcb",
+        "status": ("color_mm9xc44f", "Open"),
+        "priority": ("color_mma5m0n4", {"external_billing_dispute": "Critical"}),
     },
 }
 
 JML_BOARD_ID = 18443555773
+
+SERVICE_CODES = {"RES-STD", "RES-DEEP", "COM-OFF", "COM-POST"}
 
 EMAIL_LINK_HOSTS = {"outlook.office365.com", "outlook.office.com"}
 

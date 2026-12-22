@@ -2,11 +2,13 @@ import json
 
 import httpx
 
-from gateway.policy import allowed_board, email_link
+from gateway.policy import SERVICE_CODES, allowed_board, email_link
 from gateway.read_latest import printable
 
 MONDAY_URL = "https://api.monday.com/v2"
 MAX_NAME_LENGTH = 255
+MAX_EMAIL_LENGTH = 254
+MAX_SQ_FT = 10_000_000
 MAX_ERROR_LENGTH = 300
 
 CREATE_ITEM = (
@@ -23,23 +25,43 @@ def monday_message_id(message_id: str) -> str:
     return message_id.strip().removeprefix("<").removesuffix(">")
 
 
+def column_values(board: dict, message: dict, result: dict) -> dict:
+    values = {
+        board["message_id"]: monday_message_id(message["internetMessageId"]),
+        board["summary"]: {"text": result.get("summary") or ""},
+    }
+    status_column, status = board["status"]
+    values[status_column] = {"label": status}
+    priority_column, priorities = board["priority"]
+    if result["category"] in priorities:
+        values[priority_column] = {"label": priorities[result["category"]]}
+    link = email_link(message.get("webLink"))
+    if link:
+        values[board["link"]] = {"url": link, "text": "Open email"}
+    sender = printable(((message.get("from") or {}).get("emailAddress") or {}).get("address")).strip()
+    if "@" in sender and " " not in sender and len(sender) <= MAX_EMAIL_LENGTH:
+        values[board["sender"]] = sender
+    details = result.get("details") or {}
+    sq_ft = details.get("sq_ft")
+    if "sq_ft" in board and type(sq_ft) is int and 0 < sq_ft <= MAX_SQ_FT:
+        values[board["sq_ft"]] = str(sq_ft)
+    service_code = details.get("service_code")
+    if "service_code" in board and service_code in SERVICE_CODES:
+        values[board["service_code"]] = {"labels": [service_code]}
+    return values
+
+
 class MondayClient:
     def __init__(self, token: str, client: httpx.Client):
         self._token = token
         self._client = client
 
-    def create_task(self, board_key: str, name: str, message_id: str, summary: str, web_link: object) -> str:
+    def create_task(self, board_key: str, message: dict, result: dict) -> str:
         board = allowed_board(board_key)
-        values = {board["message_id"]: monday_message_id(message_id), board["summary"]: {"text": summary}}
-        link = email_link(web_link)
-        if link:
-            values[board["link"]] = {"url": link, "text": "Open email"}
-        if "priority" in board:
-            column, label = board["priority"]
-            values[column] = {"label": label}
+        values = column_values(board, message, result)
         variables = {
             "board": str(board["id"]),
-            "name": printable(name).strip()[:MAX_NAME_LENGTH] or "(no subject)",
+            "name": printable(message.get("subject")).strip()[:MAX_NAME_LENGTH] or "(no subject)",
             "values": json.dumps(values),
         }
         response = self._client.post(
