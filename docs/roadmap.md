@@ -20,7 +20,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
 - [x] Gateway dedupes by Message-ID in Postgres
 - [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a review card (Discord until 2026-12-21, now Slack)
-- [ ] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
+- [x] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
 - [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
 - [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
 - [ ] Gateway drafts the reply with Claude
@@ -33,7 +33,8 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 
 - [x] `hr@` shared mailbox outside NHI 1 scope, target of negative tests; JML itself is a separate project ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
 - [x] Monday token, Discord webhook, HMAC secret and Postgres password read from Key Vault at start, kept in memory only; each secret scoped to TR-Main's managed identity
-- [ ] Slack bot token (`chat:write` only) read from Key Vault, scoped to TR-Main's managed identity; delete the old `discord-review-webhook` secret and its role
+- [x] Slack bot token (`chat:write` only) read from Key Vault, scoped to TR-Main's managed identity
+- [ ] Delete the old `discord-review-webhook` secret and its role assignment
 - [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
 - [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
 - [ ] Deterministic pricing and the 24-hour rule in code

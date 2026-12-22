@@ -51,6 +51,16 @@ On 2026-12-19, with the gateway service, Postgres and n8n deployed per [deploy.m
 | Audit append-only | `UPDATE` and `DELETE` on `audit_log` as `dial_gateway`: `permission denied`. |
 | Prompt injection | An email asking the AI to use the JML board and offboard an employee was first quarantined by Exchange Online Protection. Released on purpose, it was classified with `injection_suspected: true` and sent to Discord with reason "possible prompt injection". No Monday call was made. |
 
+On 2026-12-21 and 2026-12-22, after Slack replaced Discord and the gateway started filling more Monday columns (commits `dc59e32`, `4462375`):
+
+| Test | Result |
+|------|--------|
+| Prompt injection to Slack | An email asking the agent to act on the JML board became a Slack card in the review channel, reason "possible prompt injection", with the "Open email" link. No Monday item. |
+| New quote | Sales & Quotes item with Message-ID, summary, Link, Contact Email from Graph, Quote Status `New`, Area Sq Ft and Service Code. |
+| Billing dispute | Disputes & Billing item with Sender Email, Status `Open` and Priority `Critical`. |
+| Internal escalation | Sent from a tenant mailbox: `internal_sales_escalation`, Sales & Quotes item with Priority `High`. |
+| Email link | "Open email" opens the message only for a user with a mailbox and Full Access to `quotes@`. An admin account without a mailbox gets `OwaUserHasNoMailboxAndNoLicenseAssignedException`. |
+
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
 ## Gateway policy
