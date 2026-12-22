@@ -34,7 +34,8 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - v0.1 in progress. Done: NHI 1 identity chain and `python -m gateway.read_latest`, deployed to `/opt/dial-agent` and verified on 2026-12-14. Classification taxonomy in `schemas/classification.schema.json` and [docs/classification.md](docs/classification.md), done on 2026-12-15. Classifier behind a `Classifier` interface (`AnthropicClassifier`, `claude-haiku-5-5`, structured output, validated in code with one retry, else `needs_review`) and `python -m gateway.classify_latest`, deployed and verified on TR-Main on 2026-12-17, with negative tests in [docs/security-model.md](docs/security-model.md).
 - Deployed and verified on TR-Main on 2026-12-19: n8n polls the gateway with HMAC, the gateway dedupes in Postgres, creates Monday tasks on allowlisted boards or review cards (Discord then; Slack since 2026-12-21), and audits every step; positive and negative tests in [docs/security-model.md](docs/security-model.md). Deploy with `scripts/deploy.sh`, test with `scripts/smoke.sh`.
 - Deployed and verified on TR-Main on 2026-12-22: Slack replaces Discord for review cards; Monday Link column and Slack card carry the Graph `webLink`, validated as an Outlook URL; Monday items also get sender, status, priority, area and service code. Subtotal and Discount Pct wait for pricing in code.
-- Next steps: prompt-injection demo emails and `scripts/demo.sh`, sweeper for messages stuck in `processing`, nightly `pg_dump`. Then reply draft, approval with buttons and send.
+- Done and verified on TR-Main on 2026-12-22: 6 demo emails in `demo/emails` and `scripts/demo.sh` (external SMTP, `getpass`, follows one Message-ID); all 5 injection attempts went to Slack review, none reached Monday.
+- Next steps: sweeper for messages stuck in `processing`, nightly `pg_dump`. Then reply draft, approval with buttons and send.
 
 ## How we work here
 - Tests: `.venv/bin/python -m pytest -q` (local venv, ignored by git).

@@ -27,7 +27,8 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [ ] Human approval with buttons (Slack Socket Mode, no public URL); today the Slack card only notifies
 - [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC
 - [ ] Every step writes to the audit log
-- [ ] Eval set of sample emails, including prompt injection attempts
+- [x] Demo set of 6 emails (1 control, 5 prompt injection attempts) run live with `scripts/demo.sh`; all 5 attacks went to human review
+- [ ] Larger eval set with expected categories, run without sending real mail
 
 ## v0.2: the agent is guarded
 
