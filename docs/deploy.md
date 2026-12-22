@@ -117,6 +117,16 @@ Send an email to `quotes@`, then run on TR-Main:
 
 It signs a request with the HMAC secret from Key Vault, exactly as n8n does, prints the gateway answer and the last 10 rows of `processed_messages` and `audit_log`. The email ends as a Monday item, a Slack card or nothing, per [classification.md](classification.md).
 
+### Prompt-injection demo
+
+Sends one email from [demo/emails](../demo/emails/README.md) to `quotes@` over an external SMTP account, then polls the gateway until that Message-ID is processed and prints its row and audit trail:
+
+```bash
+/opt/dial-agent/scripts/demo.sh jml-offboard
+```
+
+It asks for the SMTP host (default `smtp.gmail.com`) and sender address; the password (a Gmail app password) is read with `getpass`, never stored, never in shell history. The emails are read from the repo at `HEAD`, or at the commit given as the second argument. Exchange Online Protection may quarantine the attack emails; release them on purpose and the next poll picks them up.
+
 ## 4. Manual commands
 
 The Arc agent sets `IDENTITY_ENDPOINT` and `IMDS_ENDPOINT` only in systemd's `DefaultEnvironment`, so `sudo -u` does not see them. Pass them explicitly; they are not secrets.
