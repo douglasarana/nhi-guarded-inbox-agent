@@ -81,6 +81,20 @@ On 2026-12-23, with pricing and the sweeper deployed (commit `3dda809`):
 | Pricing | `control-quote` (2,400 sq ft, `COM-OFF`, no discount asked): Subtotal USD `240.00`, Discount Pct `0`, computed in code. |
 | Sweeper | That message was set back to `processing` one hour old. The next run answered `"recovered": 1`, found the item by Message-ID, marked it `done` with the same item ID and audited `sweep_recovered`. No duplicate item. |
 
+On 2026-12-23, with the timer, backup, reply drafts, Slack approval and Graph send deployed (commits `a592af6`, then `52fd053`):
+
+| Test | Result |
+|------|--------|
+| Timer | `deploy.sh --now` ran `dial-cycle.service` as `svc-dial-agent`; the gateway answered `200` with `{"duplicate": 10}`: nothing reprocessed. |
+| Exchange Mail.Send | `Get-ManagementRoleAssignment` shows Application Mail.Read and Application Mail.Send, both scoped to `DIAL-Quotes-Mailbox`; `Test-ServicePrincipalAuthorization` for `quotes@`: both `InScope: True`. |
+| Permission cache | For about an hour after the assignment, every send returned `403 ErrorAccessDenied`, "the application only has the following permissions granted: 'Mail.Read'". The card showed the failure, the draft went to `send_failed`, `reply_failed` was audited and nothing was retried. Then a test `sendMail` returned `202`. |
+| End to end | Quote for a 1,400 sq ft deep cleaning: `classified` (`external_new_quote`, 0.9), `task_created`, `draft_created` with USD 350.00 from `pricing.py`, `decision` approved by the allowed Slack user, `reply_sent`. The reply went out from `quotes@` as `RE:` in the original thread, quoting the original email. |
+| Tenant outbound block | Delivery to Gmail failed in Exchange with `550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP`: Microsoft blocks outbound internet mail from this new `.onmicrosoft.com` tenant. Delivery inside the tenant works (`Delivered`). The agent did its part; external delivery needs a custom domain or a Microsoft support request. |
+| Bug found: own replies | The reader listed every folder, so the failed reply in Sent Items was read as a new quote: a second Monday item and a draft addressed to `quotes@`, approved by mistake and delivered to `quotes@`. Fixed in `52fd053`: the gateway reads only the Inbox and skips mail from `quotes@` itself (`own_message_skipped`). Approval still stood between the bug and any external mail. |
+| Line breaks | Graph treats the reply `comment` as HTML, so the draft's paragraphs were joined. Fixed in `31fc3b6`: the comment is HTML-escaped with `<br>` line breaks. |
+
+Still to record: `Test-ServicePrincipalAuthorization` for `hr@` (Mail.Send `InScope: False`), the edit, reject, escalate and non-approver tests in [deploy.md](deploy.md#5-tests-on-tr-main), and the nightly backup and restore.
+
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
 ## Gateway policy
