@@ -12,5 +12,6 @@ New-Mailbox -Shared -Name "DIAL Quotes" -Alias quotes -PrimarySmtpAddress $Mailb
 Add-MailboxPermission -Identity quotes -User $AdminUpn -AccessRights FullAccess
 New-ManagementScope -Name "DIAL-Quotes-Mailbox" -RecipientRestrictionFilter "PrimarySmtpAddress -eq '$MailboxAddress'"
 New-ManagementRoleAssignment -App $AppId -Role "Application Mail.Read" -CustomResourceScope "DIAL-Quotes-Mailbox"
+New-ManagementRoleAssignment -App $AppId -Role "Application Mail.Send" -CustomResourceScope "DIAL-Quotes-Mailbox"
 Test-ServicePrincipalAuthorization -Identity $AppId -Resource $MailboxAddress
 Test-ServicePrincipalAuthorization -Identity $AppId -Resource $AdminUpn
