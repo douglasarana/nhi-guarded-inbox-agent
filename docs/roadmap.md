@@ -43,7 +43,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Gateway idempotency and audit for every current action
 - [x] Gateway runs as a systemd service under `svc-dial-agent`, deployed with `scripts/deploy.sh`
 - [x] Negative tests per layer, including a prompt injection that tries to reach the JML board ([security-model.md](security-model.md), 2026-12-19)
-- [ ] Pin the Monday API version header
+- [x] Pin the Monday API version header (`API-Version: 2026-10`, required by Monday; bump it in `gateway/monday.py` before 2026-10 is deprecated)
 - [ ] TR-Main SSH with keys only (`PasswordAuthentication no`)
 
 ## v1.0.0: NHI 1 complete

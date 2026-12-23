@@ -46,6 +46,7 @@ def test_create_task_on_allowed_board():
     request = seen[0]
     assert str(request.url) == "https://api.monday.com/v2"
     assert request.headers["Authorization"] == "monday-token"
+    assert request.headers["API-Version"] == "2026-10"
     variables = json.loads(request.content)["variables"]
     assert variables["board"] == "18443555766"
     assert variables["name"].startswith("Invoice wrong")

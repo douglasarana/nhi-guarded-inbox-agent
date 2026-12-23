@@ -7,6 +7,7 @@ from gateway.pricing import RATES, price, valid_sq_ft
 from gateway.read_latest import printable
 
 MONDAY_URL = "https://api.monday.com/v2"
+API_VERSION = "2026-10"
 MAX_NAME_LENGTH = 255
 MAX_EMAIL_LENGTH = 254
 MAX_ERROR_LENGTH = 300
@@ -95,7 +96,7 @@ class MondayClient:
         response = self._client.post(
             MONDAY_URL,
             json={"query": query, "variables": variables},
-            headers={"Authorization": self._token},
+            headers={"Authorization": self._token, "API-Version": API_VERSION},
         )
         if response.is_error:
             raise MondayError(f"HTTP {response.status_code}")
