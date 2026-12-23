@@ -73,3 +73,20 @@ def test_error_does_not_leak_token(response, error):
     with pytest.raises(SlackError) as exc:
         _post(MESSAGE, response)
     assert str(exc.value) == error
+
+
+def test_draft_card_shows_email_data_as_plain_text_with_four_buttons():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"ok": True, "ts": "171.001"})
+
+    draft = {"to_address": "<!channel>@x.example", "subject": MESSAGE["subject"], "body": "<@U123> hi"}
+    assert _notifier(handler).draft_card("<a@x>", draft, MESSAGE["webLink"]) == "171.001"
+    header, fields, body, link, actions = seen[0]["blocks"]
+    assert body["text"] == {"type": "plain_text", "text": "<@U123> hi", "emoji": False}
+    assert {field["type"] for field in fields["fields"]} == {"plain_text"}
+    assert [b["action_id"] for b in actions["elements"]] == ["approve", "edit", "reject", "escalate"]
+    assert {b["value"] for b in actions["elements"]} == {"<a@x>"}
+    assert actions["elements"][0]["confirm"]["text"]["type"] == "plain_text"
