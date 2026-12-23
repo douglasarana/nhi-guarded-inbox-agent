@@ -48,9 +48,9 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 
 ## v1.0.0: NHI 1 complete
 
-- [ ] README: problem, architecture diagram, security model, how to run
+- [x] README: problem, architecture diagram, security model, design decisions, how to run
 - [ ] Evidence of positive and negative tests, with personal data redacted
-- [ ] Short demo (video or GIF) of an email going end to end
+- [ ] Short demo (video or GIF) of an email going end to end; link it in the README Demo section
 - [x] Threat model ([threat-model.md](threat-model.md)); design decisions in the README
 - [ ] Tag `v1.0.0` (NHI 1 complete)
 
