@@ -93,7 +93,12 @@ On 2026-12-23, with the timer, backup, reply drafts, Slack approval and Graph se
 | Bug found: own replies | The reader listed every folder, so the failed reply in Sent Items was read as a new quote: a second Monday item and a draft addressed to `quotes@`, approved by mistake and delivered to `quotes@`. Fixed in `52fd053`: the gateway reads only the Inbox and skips mail from `quotes@` itself (`own_message_skipped`). Approval still stood between the bug and any external mail. |
 | Line breaks | Graph treats the reply `comment` as HTML, so the draft's paragraphs were joined. Fixed in `31fc3b6`: the comment is HTML-escaped with `<br>` line breaks. |
 
-Still to record: `Test-ServicePrincipalAuthorization` for `hr@` (Mail.Send `InScope: False`), the edit, reject, escalate and non-approver tests in [deploy.md](deploy.md#5-tests-on-tr-main), and the nightly backup and restore.
+| Layer 3, send | `Test-ServicePrincipalAuthorization` for `hr@`: Application Mail.Read and Application Mail.Send both `InScope: False`. NHI 1 can read and send only as `quotes@`. |
+| Second end to end | After `31fc3b6`: `classified`, `task_created`, `draft_created`, `decision` approved, `reply_sent` 0.6 seconds after the click. |
+| Backup | `dial-backup.service` wrote `/var/backups/dial-agent/dial_agent-2026-12-23.dump` (15 KB, `root`, mode `600`). |
+| Restore | The dump restored into a scratch database with the same counts as `dial_agent`: 32 `processed_messages`, 10 `reply_drafts`, 103 `audit_log` rows. The scratch database was dropped. |
+
+Still to record: the edit, reject, escalate and non-approver tests in [deploy.md](deploy.md#5-tests-on-tr-main).
 
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
