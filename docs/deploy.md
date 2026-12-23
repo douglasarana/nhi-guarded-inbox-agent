@@ -173,6 +173,38 @@ Expected output, one log line with no email content:
 | 3 Exchange | Add `MAILBOX=<admin UPN>` to the `env` list of `read_latest` | `GraphError: 403 ErrorAccessDenied` |
 | 4 Gateway | Add `ANTHROPIC_API_KEY=x` to the `env` list of `classify_latest` | `ConfigError: Refusing to start with ANTHROPIC_API_KEY set` |
 
+## Backup and restore
+
+`dial-backup.timer` runs `scripts/backup.sh` as root every night at 02:30 (`Persistent=true`: a night missed while TR-Main was off runs at the next boot). It writes one `pg_dump -Fc` of `dial_agent` per night to `/var/backups/dial-agent/dial_agent-YYYY-MM-DD.dump` (directory `700`, files `600`) and deletes dumps older than 7 days. A failed dump leaves a `.partial` file and deletes nothing.
+
+Run it now and list the dumps:
+
+```bash
+sudo systemctl start dial-backup.service
+sudo journalctl -u dial-backup -n 5 --no-pager -o cat
+sudo ls -l /var/backups/dial-agent
+```
+
+Restore into a scratch database first and check it:
+
+```bash
+DUMP=/var/backups/dial-agent/dial_agent-YYYY-MM-DD.dump
+sudo docker exec dial-postgres-postgres-1 createdb -U postgres dial_restore_test
+sudo cat "$DUMP" | sudo docker exec -i dial-postgres-postgres-1 pg_restore -U postgres -d dial_restore_test --no-owner
+sudo docker exec dial-postgres-postgres-1 psql -U postgres -d dial_restore_test -c "SELECT count(*) FROM processed_messages;" -c "SELECT count(*) FROM audit_log;"
+sudo docker exec dial-postgres-postgres-1 dropdb -U postgres dial_restore_test
+```
+
+Restore over the real database, with the cycle and the gateway stopped so nothing writes meanwhile:
+
+```bash
+sudo systemctl stop dial-cycle.timer dial-gateway
+sudo cat "$DUMP" | sudo docker exec -i dial-postgres-postgres-1 pg_restore -U postgres -d dial_agent --clean --if-exists
+sudo systemctl start dial-gateway dial-cycle.timer
+```
+
+The dump holds tables, data and grants, not roles. On a new Postgres volume, create the role first (`CREATE ROLE dial_gateway LOGIN;`), restore, then set its password as in [Postgres](#postgres).
+
 ## Stuck messages
 
 If the gateway dies between claiming a message and saving the result, the message stays in `processing`. At the start of every run, the gateway sweeps messages in `processing` for more than 15 minutes: it searches the Message-ID column (stored without `<>`) on each allowlisted board. Found: marked `done` with the item ID, audited `sweep_recovered`. Not found: marked `failed`, audited `sweep_released`, so the next poll retries it (up to 3 attempts). If Monday cannot be reached, the message stays in `processing`, audited `sweep_failed`, and the next run tries again.
