@@ -5,7 +5,8 @@ import pytest
 
 from gateway.db import MAX_ATTEMPTS, Store
 
-SCHEMA = (Path(__file__).resolve().parent.parent / "db" / "schema.sql").read_text()
+DB = Path(__file__).resolve().parent.parent / "db"
+SCHEMA = (DB / "schema.sql").read_text() + (DB / "002_reply_drafts.sql").read_text()
 
 
 class FakeCursor:
@@ -84,3 +85,25 @@ def test_stuck_lists_only_old_processing_messages():
     assert "status = 'processing'" in sql
     assert "make_interval(mins => %s)" in sql
     assert params == (15,)
+
+
+def test_gateway_cannot_delete_reply_drafts():
+    assert _grants("reply_drafts") == ["SELECT, INSERT, UPDATE"]
+
+
+def test_decide_only_moves_pending_drafts():
+    conn = FakeConn(rows=[("<a@x>",)])
+    store = Store(conn, "nhi1")
+    assert store.decide("<a@x>", "approved", "U1") is True
+    assert store.decide("<a@x>", "approved", "U1") is False
+    sql, params = conn.calls[0]
+    assert "WHERE message_id = %s AND status = 'pending'" in sql
+    assert params == ("approved", "U1", "<a@x>")
+    with pytest.raises(ValueError):
+        store.decide("<a@x>", "sent", "U1")
+
+
+def test_update_body_only_on_pending_drafts():
+    conn = FakeConn()
+    assert Store(conn, "nhi1").update_body("<a@x>", "new text") is False
+    assert "AND status = 'pending'" in conn.calls[0][0]
