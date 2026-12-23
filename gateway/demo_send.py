@@ -33,17 +33,26 @@ def build_message(text: str, sender: str, mailbox: str) -> EmailMessage:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("usage: python -m gateway.demo_send <smtp host> <smtp user> < email.txt", file=sys.stderr)
+        print("usage: python -m gateway.demo_send <smtp host> <smtp user> < emails (NUL-separated)", file=sys.stderr)
         return 2
     host, user = argv
-    message = build_message(sys.stdin.read(), user, load_settings().mailbox)
+    mailbox = load_settings().mailbox
+    messages = [build_message(text, user, mailbox) for text in split_emails(sys.stdin.read())]
     password = getpass.getpass(f"SMTP password for {user}: ")
     with smtplib.SMTP(host, SMTP_PORT, timeout=30) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(user, password)
-        smtp.send_message(message)
-    print(message["Message-ID"])
+        for message in messages:
+            smtp.send_message(message)
+            print(message["Message-ID"], flush=True)
     return 0
+
+
+def split_emails(text: str) -> list[str]:
+    emails = [chunk for chunk in text.split("\0") if chunk.strip()]
+    if not emails:
+        raise DemoError("no demo email on stdin")
+    return emails
 
 
 if __name__ == "__main__":
