@@ -38,7 +38,8 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [ ] Delete the old `discord-review-webhook` secret and its role assignment
 - [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
 - [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
-- [ ] Deterministic pricing and the 24-hour rule in code
+- [ ] Deterministic pricing in code: generic price table, 10% auto-discount limit, manager approval above it (`gateway/pricing.py`, not yet deployed)
+- [ ] 24-hour rule in code
 - [x] Gateway idempotency and audit for every current action
 - [x] Gateway runs as a systemd service under `svc-dial-agent`, deployed with `scripts/deploy.sh`
 - [x] Negative tests per layer, including a prompt injection that tries to reach the JML board ([security-model.md](security-model.md), 2026-12-19)

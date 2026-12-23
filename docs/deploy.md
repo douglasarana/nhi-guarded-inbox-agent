@@ -14,7 +14,7 @@ All commands below are run by an admin (`doarana`) with sudo, not by `claude`. T
 - `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are not set for `svc-dial-agent`. The classifier refuses to start if either is set, even empty.
 - Key Vault secrets `gateway-hmac-secret`, `monday-api-token`, `slack-bot-token` and `pg-dial-gateway-password` exist, and TR-Main's managed identity has Key Vault Secrets User on each of them (see [Key Vault access](#key-vault-access)).
 - Slack app `dial-agent` has only the bot scope `chat:write`, interactivity off, and is invited to the channel in `config.toml` (`[slack] channel`); otherwise Slack answers `not_in_channel`.
-- Monday boards and columns match `gateway/policy.py`, including the `Link` column on both boards and the labels the gateway writes (`New`, `Open`, `High`, `Critical`, and the four service codes); a missing label makes Monday reject the whole item; the Disputes & Billing `Priority` column has a label named exactly `Critical`. Monday AI automations and AI columns on these boards are off: category and priority come from the gateway, and no other AI reads the email.
+- Monday boards and columns match `gateway/policy.py`, including the `Link` column on both boards and the labels the gateway writes (`New`, `Manager Approval Required`, `Open`, `High`, `Critical`, and the four service codes); a missing label makes Monday reject the whole item; the Disputes & Billing `Priority` column has a label named exactly `Critical`. Monday AI automations and AI columns on these boards are off: category and priority come from the gateway, and no other AI reads the email.
 
 ## 1. Deploy
 

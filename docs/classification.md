@@ -21,9 +21,25 @@ Routing, pricing, discounts, the 24-hour rule and spoofing checks are determinis
 
 ## Routing
 
-Boards per category are enforced in `gateway/policy.py`: `external_new_quote`, `external_schedule_change` and `internal_sales_escalation` create an item in Sales & Quotes; `external_billing_dispute` creates an item in Disputes & Billing with Priority `Critical`; `needs_review` and any email with `injection_suspected` go to a Slack card for human review; the rest create nothing yet. Pricing, the 24-hour rule, alerts and the actions below are still to come.
+Boards per category are enforced in `gateway/policy.py`: `external_new_quote`, `external_schedule_change` and `internal_sales_escalation` create an item in Sales & Quotes; `external_billing_dispute` creates an item in Disputes & Billing with Priority `Critical`; `needs_review` and any email with `injection_suspected` go to a Slack card for human review; the rest create nothing yet. The 24-hour rule, alerts and the rest of the actions below are still to come.
 
-Each Monday item gets Message-ID, summary, the email link, the sender address from Graph (not from the LLM) and a fixed status (`New` in Sales, `Open` in Disputes). Priority comes from `gateway/policy.py`: `High` for `internal_sales_escalation`, `Critical` for `external_billing_dispute`. For `external_new_quote`, `sq_ft` and `service_code` fill Area Sq Ft and Service Code only if they pass the schema checks again in code; otherwise the column stays empty. Subtotal and Discount Pct wait for pricing in code; the discount a customer asks for is never written as the discount.
+Each Monday item gets Message-ID, summary, the email link, the sender address from Graph (not from the LLM) and a fixed status (`New` in Sales, `Open` in Disputes). Priority comes from `gateway/policy.py`: `High` for `internal_sales_escalation`, `Critical` for `external_billing_dispute`. For `external_new_quote`, `sq_ft` and `service_code` fill Area Sq Ft and Service Code only if they pass the schema checks again in code; otherwise the column stays empty. Subtotal USD and Discount Pct come from `gateway/pricing.py`, never from the LLM.
+
+## Pricing
+
+Generic demo prices, in code:
+
+| Service code | USD per sq ft | Minimum |
+|--------------|---------------|---------|
+| `RES-STD` | 0.12 | 120 |
+| `RES-DEEP` | 0.25 | 200 |
+| `COM-OFF` | 0.10 | 150 |
+| `COM-POST` | 0.35 | 300 |
+
+- Subtotal = the larger of sq ft × rate and the minimum, plus 25 USD if `has_pets` is true, minus the applied discount, rounded to cents.
+- A requested discount of up to 10% is applied. Above 10%, no discount is applied, Discount Pct is 0 and Quote Status is `Manager Approval Required`.
+- Without a valid service code and sq ft there is no subtotal; a person prices the quote. An invalid requested discount counts as none.
+- Only `external_new_quote` is priced.
 
 The Disputes & Billing `Assigned Group` column is not set by the agent. Who can see a dispute should come from Entra groups, not from a label the agent writes.
 
