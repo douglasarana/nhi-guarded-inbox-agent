@@ -2,7 +2,7 @@ import json
 
 import httpx
 
-from gateway.policy import allowed_board, email_link
+from gateway.policy import BOARDS, allowed_board, email_link
 from gateway.pricing import RATES, price, valid_sq_ft
 from gateway.read_latest import printable
 
@@ -14,6 +14,13 @@ MAX_ERROR_LENGTH = 300
 CREATE_ITEM = (
     "mutation ($board: ID!, $name: String!, $values: JSON!) "
     "{ create_item (board_id: $board, item_name: $name, column_values: $values) { id } }"
+)
+
+
+FIND_ITEM = (
+    "query ($board: ID!, $column: String!, $value: String!) "
+    "{ items_page_by_column_values (limit: 1, board_id: $board, "
+    "columns: [{column_id: $column, column_values: [$value]}]) { items { id } } }"
 )
 
 
@@ -72,9 +79,22 @@ class MondayClient:
             "name": printable(message.get("subject")).strip()[:MAX_NAME_LENGTH] or "(no subject)",
             "values": json.dumps(values),
         }
+        return self._post(CREATE_ITEM, variables)["create_item"]["id"]
+
+    def find_item(self, message_id: str) -> tuple[str, str] | None:
+        for board_key in BOARDS:
+            board = allowed_board(board_key)
+            value = monday_message_id(message_id)
+            variables = {"board": str(board["id"]), "column": board["message_id"], "value": value}
+            items = self._post(FIND_ITEM, variables)["items_page_by_column_values"]["items"]
+            if items:
+                return board_key, items[0]["id"]
+        return None
+
+    def _post(self, query: str, variables: dict) -> dict:
         response = self._client.post(
             MONDAY_URL,
-            json={"query": CREATE_ITEM, "variables": variables},
+            json={"query": query, "variables": variables},
             headers={"Authorization": self._token},
         )
         if response.is_error:
@@ -83,4 +103,4 @@ class MondayClient:
         if data.get("errors"):
             message = printable((data["errors"][0] or {}).get("message"))
             raise MondayError(message[:MAX_ERROR_LENGTH] or "unknown_error")
-        return data["data"]["create_item"]["id"]
+        return data["data"]

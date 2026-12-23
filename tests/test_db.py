@@ -24,6 +24,10 @@ class FakeCursor:
     def fetchone(self):
         return self._conn.rows.pop(0) if self._conn.rows else None
 
+    def fetchall(self):
+        rows, self._conn.rows = self._conn.rows, []
+        return rows
+
 
 class FakeConn:
     def __init__(self, rows=None):
@@ -71,3 +75,12 @@ def test_audit_log_is_append_only_for_gateway():
 
 def test_gateway_cannot_delete_processed_messages():
     assert _grants("processed_messages") == ["SELECT, INSERT, UPDATE"]
+
+
+def test_stuck_lists_only_old_processing_messages():
+    conn = FakeConn(rows=[("<a@x>",), ("<b@x>",)])
+    assert Store(conn, "nhi1").stuck(15) == ["<a@x>", "<b@x>"]
+    sql, params = conn.calls[0]
+    assert "status = 'processing'" in sql
+    assert "make_interval(mins => %s)" in sql
+    assert params == (15,)

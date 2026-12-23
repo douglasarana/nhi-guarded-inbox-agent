@@ -129,3 +129,26 @@ def test_http_error_reports_status_only():
     with pytest.raises(MondayError) as exc:
         _client(handler).create_task("sales_quotes", MESSAGE, {"category": "external_new_quote"})
     assert str(exc.value) == "HTTP 401"
+
+
+def test_find_item_searches_each_allowed_board_by_message_id():
+    seen = []
+
+    def handler(request):
+        variables = json.loads(request.content)["variables"]
+        seen.append(variables)
+        items = [{"id": "55"}] if variables["board"] == "18443555766" else []
+        return httpx.Response(200, json={"data": {"items_page_by_column_values": {"items": items}}})
+
+    assert _client(handler).find_item("<a@x>") == ("disputes_billing", "55")
+    assert seen == [
+        {"board": "18443555760", "column": "text_mma5he7c", "value": "a@x"},
+        {"board": "18443555766", "column": "text_mma5wa7x", "value": "a@x"},
+    ]
+
+
+def test_find_item_returns_none_when_missing():
+    def handler(request):
+        return httpx.Response(200, json={"data": {"items_page_by_column_values": {"items": []}}})
+
+    assert _client(handler).find_item("<a@x>") is None

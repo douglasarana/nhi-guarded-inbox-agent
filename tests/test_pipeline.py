@@ -1,5 +1,5 @@
 from gateway.monday import MondayError
-from gateway.pipeline import POLL_LIMIT, Pipeline
+from gateway.pipeline import POLL_LIMIT, STUCK_MINUTES, Pipeline
 
 
 class FakeReader:
@@ -21,10 +21,15 @@ class FakeClassifier:
 
 
 class FakeStore:
-    def __init__(self, processed=()):
+    def __init__(self, processed=(), stuck=()):
         self.processed = set(processed)
+        self.stuck_ids = list(stuck)
         self.finished = {}
         self.audits = []
+
+    def stuck(self, minutes):
+        assert minutes == STUCK_MINUTES
+        return self.stuck_ids
 
     def claim(self, message_id, received_at):
         if message_id in self.processed:
@@ -40,9 +45,15 @@ class FakeStore:
 
 
 class FakeMonday:
-    def __init__(self, fail=None):
+    def __init__(self, fail=None, items=None):
         self.fail = fail
+        self.items = items or {}
         self.tasks = []
+
+    def find_item(self, message_id):
+        if isinstance(self.items.get(message_id), Exception):
+            raise self.items[message_id]
+        return self.items.get(message_id)
 
     def create_task(self, board_key, message, result):
         if self.fail:
@@ -129,3 +140,16 @@ def test_log_describes_gateway_errors_but_not_others(caplog):
     run([message("<b>")], {"<b>": result("external_new_quote")}, monday=FakeMonday(fail=RuntimeError("email body text")))
     assert "MondayError HTTP 401" in caplog.text
     assert "email body text" not in caplog.text
+
+
+def test_sweep_settles_stuck_messages_before_reading_mail():
+    store = FakeStore(processed={"<found>", "<lost>", "<down>"}, stuck=["<found>", "<lost>", "<down>"])
+    monday = FakeMonday(items={"<found>": ("sales_quotes", "item-9"), "<down>": MondayError("HTTP 500")})
+    counts, store, _, _, _ = run([], {}, store=store, monday=monday)
+
+    assert counts == {"recovered": 1, "released": 1, "stuck": 1}
+    assert store.finished == {
+        "<found>": ("done", None, "sales_quotes", "item-9"),
+        "<lost>": ("failed", None, None, None),
+    }
+    assert ("sweep_failed", "error", "<down>") in store.audits

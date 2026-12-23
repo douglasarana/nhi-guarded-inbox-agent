@@ -22,6 +22,12 @@ INSERT INTO audit_log (actor, event, outcome, message_id, details)
 VALUES (%s, %s, %s, %s, %s)
 """
 
+STUCK_SQL = """
+SELECT message_id FROM processed_messages
+WHERE status = 'processing' AND updated_at < now() - make_interval(mins => %s)
+ORDER BY updated_at
+"""
+
 FINAL_STATUSES = ("done", "pending_review", "skipped", "failed")
 
 
@@ -34,6 +40,11 @@ class Store:
         with self._conn.cursor() as cur:
             cur.execute(CLAIM_SQL, (message_id, received_at, MAX_ATTEMPTS))
             return cur.fetchone() is not None
+
+    def stuck(self, minutes: int) -> list[str]:
+        with self._conn.cursor() as cur:
+            cur.execute(STUCK_SQL, (minutes,))
+            return [row[0] for row in cur.fetchall()]
 
     def finish(
         self,

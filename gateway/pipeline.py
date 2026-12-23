@@ -9,6 +9,7 @@ from gateway.read_latest import printable
 from gateway.slack import SlackError
 
 POLL_LIMIT = 10
+STUCK_MINUTES = 15
 MAX_DETAIL_LENGTH = 300
 DESCRIBED_ERRORS = (MondayError, SlackError, GraphError, PolicyError)
 
@@ -24,8 +25,26 @@ class Pipeline:
         self._slack = slack
 
     def run(self) -> dict:
+        counts = Counter(self._sweep(message_id) for message_id in self._store.stuck(STUCK_MINUTES))
         messages = self._reader.recent_messages(POLL_LIMIT, include_body=True)
-        return dict(Counter(self._process(message) for message in messages))
+        counts.update(self._process(message) for message in messages)
+        return dict(counts)
+
+    def _sweep(self, message_id: str) -> str:
+        try:
+            found = self._monday.find_item(message_id)
+        except Exception as exc:
+            self._store.audit("sweep_failed", "error", message_id, {"error": type(exc).__name__})
+            log.warning("sweep failed message_id=%s error=%s", message_id[:200], type(exc).__name__)
+            return "stuck"
+        if found:
+            board_key, item_id = found
+            self._store.finish(message_id, "done", None, board_key, item_id)
+            self._store.audit("sweep_recovered", "ok", message_id, {"board": board_key, "item_id": item_id})
+            return "recovered"
+        self._store.finish(message_id, "failed")
+        self._store.audit("sweep_released", "ok", message_id)
+        return "released"
 
     def _process(self, message: dict) -> str:
         message_id = message.get("internetMessageId")
