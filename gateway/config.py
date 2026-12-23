@@ -100,8 +100,8 @@ def load_classifier_settings(
 SERVICE_TABLES = {
     "server": ("host", "port"),
     "database": ("host", "port", "dbname", "user"),
-    "slack": ("channel",),
-    "secrets": ("hmac", "monday", "slack", "database"),
+    "slack": ("channel", "approvers", "escalate_to"),
+    "secrets": ("hmac", "monday", "slack", "slack_app", "database"),
 }
 
 

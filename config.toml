@@ -26,9 +26,12 @@ user = "dial_gateway"
 
 [slack]
 channel = "C0D02E0HCEL"
+approvers = []
+escalate_to = ""
 
 [secrets]
 hmac = "gateway-hmac-secret"
 monday = "monday-api-token"
 slack = "slack-bot-token"
+slack_app = "slack-app-token"
 database = "pg-dial-gateway-password"

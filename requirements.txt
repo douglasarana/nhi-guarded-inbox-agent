@@ -6,3 +6,4 @@ httpx==0.29.0
 jsonschema==4.26.0
 psycopg[binary]==3.3.10
 azure-keyvault-secrets==4.12.0
+slack_sdk==3.53.0

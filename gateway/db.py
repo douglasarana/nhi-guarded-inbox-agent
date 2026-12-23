@@ -48,6 +48,18 @@ RETURNING message_id
 
 DECISIONS = ("approved", "rejected", "escalated")
 
+GET_DRAFT_SQL = """
+SELECT graph_id, to_address, subject, body, status, slack_ts, decided_by FROM reply_drafts WHERE message_id = %s
+"""
+DRAFT_COLUMNS = ("graph_id", "to_address", "subject", "body", "status", "slack_ts", "decided_by")
+
+SET_SLACK_TS_SQL = "UPDATE reply_drafts SET slack_ts = %s, updated_at = now() WHERE message_id = %s"
+
+SETTLE_SEND_SQL = """
+UPDATE reply_drafts SET status = %s, updated_at = now()
+WHERE message_id = %s AND status = 'approved'
+"""
+
 LOCK_SQL = "SELECT pg_try_advisory_lock(%s)"
 CYCLE_LOCK_ID = 8787
 
@@ -106,3 +118,17 @@ class Store:
         with self._conn.cursor() as cur:
             cur.execute(DECIDE_SQL, (status, user, message_id))
             return cur.fetchone() is not None
+
+    def get_draft(self, message_id: str) -> dict | None:
+        with self._conn.cursor() as cur:
+            cur.execute(GET_DRAFT_SQL, (message_id,))
+            row = cur.fetchone()
+        return dict(zip(DRAFT_COLUMNS, row)) if row else None
+
+    def set_slack_ts(self, message_id: str, ts: str) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(SET_SLACK_TS_SQL, (ts, message_id))
+
+    def settle_send(self, message_id: str, sent: bool) -> None:
+        with self._conn.cursor() as cur:
+            cur.execute(SETTLE_SEND_SQL, ("sent" if sent else "send_failed", message_id))
