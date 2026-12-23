@@ -7,6 +7,7 @@ The goal is a portfolio project: an AI agent in n8n that turns emails into tasks
 | v0.1 | The agent works | An email to `quotes@` ends as a Monday task and an approved, sent reply, with an audit trail |
 | v0.2 | The agent is guarded | n8n holds no credentials; every tool call goes through the gateway as an NHI with enforced policy |
 | v1.0.0 | NHI 1 complete | `quotes@` runs on a timer end to end: classify, task, draft, Slack approval, send, audit, nightly backup; someone outside the project can understand and verify it from the repo |
+| v1.0.1 | Demo | A short video of the interview set is linked in the README; Edit, Reject, Escalate and a non-approver click are recorded |
 
 ## v0.1: the agent works
 
@@ -49,9 +50,14 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 ## v1.0.0: NHI 1 complete
 
 - [x] README: problem, architecture diagram, security model, design decisions, how to run
-- [ ] Evidence of positive and negative tests, with personal data redacted
-- [ ] Short demo (video or GIF) of an email going end to end; link it in the README Demo section
+- [x] Evidence of positive and negative tests, with personal data redacted ([security-model.md](security-model.md#verified))
 - [x] Threat model ([threat-model.md](threat-model.md)); design decisions in the README
 - [ ] Tag `v1.0.0` (NHI 1 complete)
+
+## v1.0.1: demo
+
+- [ ] Short demo video of the interview set going end to end; link it in the README Demo section
+- [ ] Evidence of Edit, Reject, Escalate and a non-approver click in Slack
+- [ ] Tag `v1.0.1`
 
 Each version is tagged in git when its checklist is complete.
