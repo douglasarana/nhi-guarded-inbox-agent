@@ -4,6 +4,7 @@ import pytest
 
 from gateway.approvals import Approvals
 from gateway.config import ConfigError
+from gateway.graph import GraphError
 
 CHANNEL = "C0D02E0HCEL"
 APPROVER = "U0APPROVER"
@@ -154,3 +155,10 @@ def test_edit_rejected_when_decided_empty_or_not_approver():
 def test_bad_approval_config_refuses_to_start(approvers, escalate_to):
     with pytest.raises(ConfigError):
         Approvals(None, None, None, approvers, CHANNEL, escalate_to)
+
+
+def test_graph_error_code_is_shown_on_the_card():
+    approvals, _, slack, _ = make(sender=FakeSender(fail=GraphError("403 ErrorAccessDenied: <b>Access is denied</b>")))
+    approvals.handle(click("approve"))
+    note = [c for c in slack.calls if c[0] == "update_draft"][0][4]
+    assert "GraphError 403 ErrorAccessDenied: bAccess is denied/b" in note

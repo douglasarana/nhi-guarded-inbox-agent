@@ -6,6 +6,7 @@ from slack_sdk.socket_mode.response import SocketModeResponse
 from slack_sdk.web import WebClient
 
 from gateway.config import ConfigError
+from gateway.graph import GraphError
 from gateway.read_latest import printable
 from gateway.slack import EDIT_CALLBACK, MAX_BODY_LENGTH
 
@@ -13,6 +14,7 @@ USER_ID = re.compile(r"^[UW][A-Z0-9]{2,}$")
 GROUP_ID = re.compile(r"^S[A-Z0-9]{2,}$")
 DECISIONS = {"approve": "approved", "reject": "rejected", "escalate": "escalated"}
 MAX_AUDIT_LENGTH = 200
+MAX_DETAIL_LENGTH = 120
 
 log = logging.getLogger("gateway.approvals")
 
@@ -84,8 +86,10 @@ class Approvals:
         except Exception as exc:
             store.settle_send(message_id, False)
             store.audit("reply_failed", "error", message_id, {"error": type(exc).__name__, "approved_by": user})
-            log.warning("reply failed message_id=%s error=%s", message_id[:MAX_AUDIT_LENGTH], type(exc).__name__)
-            return f"Approved by <@{user}>, but sending failed ({type(exc).__name__}). It was not retried."
+            detail = printable(exc)[:MAX_DETAIL_LENGTH] if isinstance(exc, GraphError) else ""
+            log.warning("reply failed message_id=%s error=%s %s", message_id[:MAX_AUDIT_LENGTH], type(exc).__name__, detail)
+            reason = f"{type(exc).__name__} {detail}".strip().replace("<", "").replace(">", "")
+            return f"Approved by <@{user}>, but sending failed ({reason}). It was not retried."
         store.settle_send(message_id, True)
         store.audit("reply_sent", "ok", message_id, {"approved_by": user})
         return f"Approved by <@{user}> and sent."
