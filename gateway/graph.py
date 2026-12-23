@@ -1,3 +1,4 @@
+import html
 from typing import Protocol
 from urllib.parse import quote
 
@@ -49,11 +50,15 @@ class GraphSender:
     def reply(self, graph_id: str, to_address: str, body: str) -> None:
         response = self._client.post(
             f"{GRAPH_BASE_URL}/users/{quote(self._mailbox, safe='@')}/messages/{quote(graph_id, safe='')}/reply",
-            json={"message": {"toRecipients": [{"emailAddress": {"address": to_address}}]}, "comment": body},
+            json={"message": {"toRecipients": [{"emailAddress": {"address": to_address}}]}, "comment": as_html(body)},
             headers={"Authorization": f"Bearer {self._token_provider.get_token()}"},
         )
         if response.is_error:
             raise GraphError(_describe_error(response))
+
+
+def as_html(text: str) -> str:
+    return html.escape(text).replace("\r\n", "\n").replace("\n", "<br>")
 
 
 def _describe_error(response: httpx.Response) -> str:

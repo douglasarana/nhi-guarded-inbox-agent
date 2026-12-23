@@ -87,13 +87,13 @@ def test_reply_goes_to_the_stored_sender_from_quotes_mailbox():
         return httpx.Response(202)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    GraphSender(FakeTokenProvider(), "quotes@dialcleaning.onmicrosoft.com", client).reply("AAMk/a+b=", "ana@acme.example", "Hi")
+    GraphSender(FakeTokenProvider(), "quotes@dialcleaning.onmicrosoft.com", client).reply("AAMk/a+b=", "ana@acme.example", "Hi <b>Ana</b>,\n\nThanks")
     request = seen[0]
     assert request.method == "POST"
     assert request.url.raw_path == b"/v1.0/users/quotes@dialcleaning.onmicrosoft.com/messages/AAMk%2Fa%2Bb%3D/reply"
     assert json.loads(request.content) == {
         "message": {"toRecipients": [{"emailAddress": {"address": "ana@acme.example"}}]},
-        "comment": "Hi",
+        "comment": "Hi &lt;b&gt;Ana&lt;/b&gt;,<br><br>Thanks",
     }
 
 
