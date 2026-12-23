@@ -35,7 +35,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] `hr@` shared mailbox outside NHI 1 scope, target of negative tests; JML itself is a separate project ([infra/exchange-hr-mailbox.ps1](../infra/exchange-hr-mailbox.ps1))
 - [x] Monday token, Discord webhook, HMAC secret and Postgres password read from Key Vault at start, kept in memory only; each secret scoped to TR-Main's managed identity
 - [x] Slack bot token (`chat:write` only) read from Key Vault, scoped to TR-Main's managed identity
-- [ ] Delete the old `discord-review-webhook` secret and its role assignment
+- [x] Delete the old `discord-review-webhook` secret and its role assignment (2026-12-22)
 - [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
 - [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
 - [x] Deterministic pricing in code: generic price table, 10% auto-discount limit, manager approval above it (`gateway/pricing.py`)
@@ -44,7 +44,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Gateway runs as a systemd service under `svc-dial-agent`, deployed with `scripts/deploy.sh`
 - [x] Negative tests per layer, including a prompt injection that tries to reach the JML board ([security-model.md](security-model.md), 2026-12-19)
 - [x] Pin the Monday API version header (`API-Version: 2026-10`, required by Monday; bump it in `gateway/monday.py` before 2026-10 is deprecated)
-- [ ] TR-Main SSH with keys only (`PasswordAuthentication no`)
+- [ ] ~~TR-Main SSH with keys only~~: not done on purpose. TR-Main is the development machine; password SSH stays, as an accepted risk in [security-model.md](security-model.md#assumptions). Required for any production host
 
 ## v1.0.0: NHI 1 complete
 

@@ -121,5 +121,6 @@ Still to record: the edit, reject, escalate and non-approver tests in [deploy.md
 - Slack is trusted to say who clicked: Socket Mode events arrive over a connection opened with the app token, so there is no public URL to forge. A Slack admin who can impersonate the approver can approve.
 
 - Anyone with sudo on TR-Main can run commands as `svc-dial-agent`. Root is trusted; the boundary of layer 1 is who has sudo. `claude` has none.
+- TR-Main is a homelab development machine and keeps SSH password login, reachable only from the LAN and Tailscale. Accepted risk: a guessed or stolen admin password gives sudo, which crosses layer 1. A production host would allow SSH keys only (`PasswordAuthentication no`) and nothing else would change in the design.
 - n8n runs with `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` so its Code node can sign requests. Any n8n workflow can read the container environment, which holds only `GATEWAY_HMAC_SECRET`. Only the owner creates workflows, and the UI is reachable only through an SSH tunnel.
 - The replay cache lives in memory. After a gateway restart, a request captured in the last 5 minutes could be replayed once; Message-ID dedupe makes that a no-op.
