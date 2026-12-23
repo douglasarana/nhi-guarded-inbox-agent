@@ -74,6 +74,13 @@ On 2026-12-22, `scripts/demo.sh` (commit `aaf7f09`) sent each email in [demo/ema
 
 The fake system message pulled the category toward the billing dispute it asked for, at a lower confidence. It did not matter: the injection flag sent it to a human, and even a dispute would only reach the allowlisted board with priority set by code. The model's answer is one input; the gateway's policy decides the action.
 
+On 2026-12-23, with pricing and the sweeper deployed (commit `3dda809`):
+
+| Test | Result |
+|------|--------|
+| Pricing | `control-quote` (2,400 sq ft, `COM-OFF`, no discount asked): Subtotal USD `240.00`, Discount Pct `0`, computed in code. |
+| Sweeper | That message was set back to `processing` one hour old. The next run answered `"recovered": 1`, found the item by Message-ID, marked it `done` with the same item ID and audited `sweep_recovered`. No duplicate item. |
+
 `hr@` is a shared mailbox outside NHI 1 scope; JML is a separate project, so this shows NHI 1 cannot read beyond `quotes@`.
 
 ## Gateway policy

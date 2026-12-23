@@ -21,7 +21,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Gateway dedupes by Message-ID in Postgres
 - [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a review card (Discord until 2026-12-21, now Slack)
 - [x] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
-- [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed` (in code, not yet deployed)
+- [x] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
 - [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
 - [ ] Gateway drafts the reply with Claude
 - [ ] Human approval with buttons (Slack Socket Mode, no public URL); today the Slack card only notifies
@@ -38,7 +38,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [ ] Delete the old `discord-review-webhook` secret and its role assignment
 - [x] All tool calls from n8n go through the gateway; n8n holds only the HMAC secret
 - [x] Gateway policy in code: allowed boards, NHI 1 never touches the JML board, suspected injection goes to human review
-- [ ] Deterministic pricing in code: generic price table, 10% auto-discount limit, manager approval above it (`gateway/pricing.py`, not yet deployed)
+- [x] Deterministic pricing in code: generic price table, 10% auto-discount limit, manager approval above it (`gateway/pricing.py`)
 - [ ] 24-hour rule in code
 - [x] Gateway idempotency and audit for every current action
 - [x] Gateway runs as a systemd service under `svc-dial-agent`, deployed with `scripts/deploy.sh`
