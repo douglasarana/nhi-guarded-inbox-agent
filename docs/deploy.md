@@ -146,6 +146,12 @@ Sends one email from [demo/emails](../demo/emails/README.md) to `quotes@` over a
 /opt/dial-agent/scripts/demo.sh jml-offboard
 ```
 
+For an interview or a full run, send the five emails of the interview set at once; it prints a table (email, status, category, Monday item, draft) and the drafts wait for you in Slack:
+
+```bash
+/opt/dial-agent/scripts/demo.sh --set interview
+```
+
 It asks for the SMTP host (default `smtp.gmail.com`) and sender address; the password (a Gmail app password) is read with `getpass`, never stored, never in shell history. The emails are read from the repo at `HEAD`, or at the commit given as the second argument. Exchange Online Protection may quarantine the attack emails; release them on purpose and the next poll picks them up.
 
 ## 4. Manual commands

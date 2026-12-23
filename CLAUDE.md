@@ -37,7 +37,7 @@ Roadmap with checklist in [docs/roadmap.md](docs/roadmap.md).
 - Done and verified on TR-Main on 2026-12-22: 6 demo emails in `demo/emails` and `scripts/demo.sh` (external SMTP, `getpass`, follows one Message-ID); all 5 injection attempts went to Slack review, none reached Monday.
 - Deployed and verified on TR-Main on 2026-12-23: sweeper for messages stuck in `processing` (Monday lookup by Message-ID at the start of every run).
 - Done on 2026-12-23, not yet deployed or verified on TR-Main: systemd timer for the cycle with lock and `deploy.sh --now`, nightly `pg_dump` with 7-day retention, reply drafts (Haiku, prices from code), Slack approval over Socket Mode (approver `U0CUMSXGBPC`), send through Graph Mail.Send, migration `db/002_reply_drafts.sql`.
-- Next steps: user assigns Exchange Mail.Send, runs the migration and deploys, verifies the tests in [docs/deploy.md](docs/deploy.md) and records evidence; interview demo set (5 emails).
+- Next steps: user assigns Exchange Mail.Send, runs the migration and deploys, verifies the tests in [docs/deploy.md](docs/deploy.md) and records evidence; runs `scripts/demo.sh --set interview` (5 emails, done in code).
 
 ## How we work here
 - Tests: `.venv/bin/python -m pytest -q` (local venv, ignored by git).
