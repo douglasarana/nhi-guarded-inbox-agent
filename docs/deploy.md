@@ -175,18 +175,15 @@ Expected output, one log line with no email content:
 
 ## Stuck messages
 
-If the gateway dies between creating the Monday item and saving the result, the message stays in `processing` and is never retried. Find them:
+If the gateway dies between claiming a message and saving the result, the message stays in `processing`. At the start of every run, the gateway sweeps messages in `processing` for more than 15 minutes: it searches the Message-ID column (stored without `<>`) on each allowlisted board. Found: marked `done` with the item ID, audited `sweep_recovered`. Not found: marked `failed`, audited `sweep_released`, so the next poll retries it (up to 3 attempts). If Monday cannot be reached, the message stays in `processing`, audited `sweep_failed`, and the next run tries again.
+
+A message that died after its Slack card was sent is not in Monday, so the retry sends a second card. A duplicate card is safer than a lost email.
+
+To see stuck messages by hand:
 
 ```sql
 SELECT message_id, attempts, updated_at FROM processed_messages
 WHERE status = 'processing' AND updated_at < now() - interval '15 minutes';
-```
-
-Search the Message-ID column in Monday (stored without `<>`). If the item exists, record it; if not, mark it failed so the next poll retries it:
-
-```sql
-UPDATE processed_messages SET status = 'done', monday_item_id = '<item id>', updated_at = now() WHERE message_id = '<message id>';
-UPDATE processed_messages SET status = 'failed', updated_at = now() WHERE message_id = '<message id>';
 ```
 
 ## Key Vault access

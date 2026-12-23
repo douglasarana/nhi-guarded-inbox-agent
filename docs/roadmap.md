@@ -21,7 +21,7 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [x] Gateway dedupes by Message-ID in Postgres
 - [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a review card (Discord until 2026-12-21, now Slack)
 - [x] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
-- [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
+- [ ] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed` (in code, not yet deployed)
 - [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
 - [ ] Gateway drafts the reply with Claude
 - [ ] Human approval with buttons (Slack Socket Mode, no public URL); today the Slack card only notifies
