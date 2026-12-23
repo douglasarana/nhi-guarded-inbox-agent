@@ -3,12 +3,25 @@ set -euo pipefail
 
 REPO=/home/claude/projects/nhi-guarded-inbox-agent
 TARGET=/opt/dial-agent
-UNIT=/etc/systemd/system/dial-gateway.service
+UNITS=/etc/systemd/system
+USAGE="usage: deploy.sh <commit> [--interval 15min] | deploy.sh --now"
 
 repo() { sudo -u claude git -C "$REPO" "$@"; }
 
-COMMIT=$(repo rev-parse --verify "${1:?usage: deploy.sh <commit>}^{commit}")
+if [[ ${1:-} == --now ]]; then
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  status=0
+  sudo systemctl start dial-cycle.service || status=$?
+  sudo journalctl -u dial-cycle --since "$since" --no-pager -o cat
+  exit $status
+fi
+
+COMMIT=$(repo rev-parse --verify "${1:?$USAGE}^{commit}")
+INTERVAL=15min
+if [[ ${2:-} == --interval ]]; then INTERVAL=${3:?$USAGE}; fi
+[[ $INTERVAL =~ ^[1-9][0-9]*(min|h)$ ]] || { echo "Bad interval: $INTERVAL (use e.g. 15min or 1h)" >&2; exit 1; }
 repo log -1 --format='%h %ad %s' --date=short "$COMMIT"
+echo "Cycle interval: $INTERVAL"
 read -r -p "Deploy this commit? [y/N] " answer < /dev/tty
 [[ $answer == [yY] ]] || { echo "Aborted."; exit 1; }
 
@@ -28,7 +41,10 @@ if sudo -u svc-dial-agent test -w "$TARGET/gateway" || sudo -u svc-dial-agent te
   exit 1
 fi
 
-repo show "$COMMIT:infra/dial-gateway.service" | sudo tee "$UNIT" > /dev/null
+for unit in dial-gateway.service dial-cycle.service; do
+  repo show "$COMMIT:infra/$unit" | sudo tee "$UNITS/$unit" > /dev/null
+done
+repo show "$COMMIT:infra/dial-cycle.timer" | sed "s/^OnUnitActiveSec=.*/OnUnitActiveSec=$INTERVAL/" | sudo tee "$UNITS/dial-cycle.timer" > /dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q dial-gateway
 since=$(date '+%Y-%m-%d %H:%M:%S')
@@ -36,7 +52,9 @@ sudo systemctl restart dial-gateway
 
 for _ in $(seq 30); do
   if sudo journalctl -u dial-gateway --since "$since" --no-pager | grep -q "listening on"; then
-    echo "Deployed $(repo rev-parse --short "$COMMIT"); gateway is listening."
+    sudo systemctl enable -q dial-cycle.timer
+    sudo systemctl restart dial-cycle.timer
+    echo "Deployed $(repo rev-parse --short "$COMMIT"); gateway is listening; cycle every $INTERVAL."
     exit 0
   fi
   sleep 1

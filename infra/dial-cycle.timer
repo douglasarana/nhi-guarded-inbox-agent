@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the dial-agent cycle on an interval
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
