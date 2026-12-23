@@ -26,6 +26,7 @@ class FakeStore:
         self.stuck_ids = list(stuck)
         self.finished = {}
         self.audits = []
+        self.drafts = {}
 
     def stuck(self, minutes):
         assert minutes == STUCK_MINUTES
@@ -42,6 +43,9 @@ class FakeStore:
 
     def audit(self, event, outcome, message_id=None, details=None):
         self.audits.append((event, outcome, message_id))
+
+    def save_draft(self, message_id, graph_id, to_address, subject, body):
+        self.drafts[message_id] = (graph_id, to_address, subject, body)
 
 
 class FakeMonday:
@@ -83,7 +87,13 @@ class FakeDrafter:
 
 
 def message(message_id):
-    return {"internetMessageId": message_id, "subject": "s", "receivedDateTime": "2026-12-18T10:00:00Z"}
+    return {
+        "id": f"graph-{message_id}",
+        "internetMessageId": message_id,
+        "subject": "s",
+        "from": {"emailAddress": {"address": "ana@acme.example"}},
+        "receivedDateTime": "2026-12-18T10:00:00Z",
+    }
 
 
 def result(category, injection=False):
@@ -179,6 +189,16 @@ def test_drafts_only_external_categories_without_injection():
     _, store, _, _, _ = run(messages, results, drafter=drafter)
     assert drafter.calls == ["<q>"]
     assert ("draft_created", "ok", "<q>") in store.audits
+    assert store.drafts == {"<q>": ("graph-<q>", "ana@acme.example", "s", "Thanks, DIAL Cleaning team")}
+
+
+def test_no_draft_without_graph_id_or_sender():
+    drafter = FakeDrafter()
+    bare = {"internetMessageId": "<q>", "subject": "s"}
+    counts, store, _, _, _ = run([bare], {"<q>": result("external_new_quote")}, drafter=drafter)
+    assert counts == {"done": 1}
+    assert drafter.calls == []
+    assert ("draft_failed", "no_recipient", "<q>") in store.audits
 
 
 def test_draft_failure_keeps_message_done():

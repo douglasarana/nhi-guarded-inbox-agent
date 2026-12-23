@@ -93,8 +93,14 @@ class Pipeline:
         return "done"
 
     def _draft(self, message_id: str, message: dict, result: dict) -> None:
+        to_address = ((message.get("from") or {}).get("emailAddress") or {}).get("address")
+        if not message.get("id") or not to_address:
+            self._store.audit("draft_failed", "no_recipient", message_id)
+            return
         try:
             body = self._drafter.draft(message, result)
+            if body is not None:
+                self._store.save_draft(message_id, message["id"], to_address, printable(message.get("subject")), body)
         except Exception as exc:
             self._store.audit("draft_failed", "error", message_id, {"error": type(exc).__name__})
             log.warning("draft failed message_id=%s error=%s", message_id[:200], type(exc).__name__)
