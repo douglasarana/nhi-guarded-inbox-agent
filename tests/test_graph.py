@@ -33,7 +33,7 @@ def test_latest_message_request_and_parse():
     request = seen[0]
     assert request.method == "GET"
     assert request.url.host == "graph.microsoft.com"
-    assert request.url.path == "/v1.0/users/quotes@dialcleaning.onmicrosoft.com/messages"
+    assert request.url.path == "/v1.0/users/quotes@dialcleaning.onmicrosoft.com/mailFolders/inbox/messages"
     assert dict(request.url.params) == {
         "$top": "1",
         "$orderby": "receivedDateTime desc",

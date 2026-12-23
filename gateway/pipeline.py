@@ -18,13 +18,14 @@ log = logging.getLogger("gateway.pipeline")
 
 
 class Pipeline:
-    def __init__(self, reader, classifier, store, monday, slack, drafter):
+    def __init__(self, reader, classifier, store, monday, slack, drafter, mailbox: str):
         self._reader = reader
         self._classifier = classifier
         self._store = store
         self._monday = monday
         self._slack = slack
         self._drafter = drafter
+        self._mailbox = mailbox.lower()
 
     def run(self) -> dict:
         counts = Counter(self._sweep(message_id) for message_id in self._store.stuck(STUCK_MINUTES))
@@ -55,6 +56,11 @@ class Pipeline:
             return "invalid"
         if not self._store.claim(message_id, message.get("receivedDateTime")):
             return "duplicate"
+        sender = ((message.get("from") or {}).get("emailAddress") or {}).get("address")
+        if isinstance(sender, str) and sender.lower() == self._mailbox:
+            self._store.finish(message_id, "skipped")
+            self._store.audit("own_message_skipped", "ok", message_id)
+            return "skipped"
         try:
             return self._handle(message_id, message)
         except Exception as exc:

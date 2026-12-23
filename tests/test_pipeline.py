@@ -113,7 +113,7 @@ def run(messages, results, store=None, monday=None, drafter=None):
     monday = monday or FakeMonday()
     slack = FakeSlack()
     reader = FakeReader(messages)
-    counts = Pipeline(reader, FakeClassifier(results), store, monday, slack, drafter or FakeDrafter()).run()
+    counts = Pipeline(reader, FakeClassifier(results), store, monday, slack, drafter or FakeDrafter(), "Quotes@dial.example").run()
     return counts, store, monday, slack, reader
 
 
@@ -217,3 +217,12 @@ def test_draft_failure_keeps_message_done():
         assert store.finished["<q>"][0] == "done"
         assert monday.tasks == [("sales_quotes", "<q>")]
         assert audit in store.audits
+
+
+def test_own_replies_are_skipped_without_classifying():
+    own = {**message("<own>"), "from": {"emailAddress": {"address": "quotes@DIAL.example"}}}
+    counts, store, monday, slack, _ = run([own], {})
+    assert counts == {"skipped": 1}
+    assert store.finished["<own>"][0] == "skipped"
+    assert ("own_message_skipped", "ok", "<own>") in store.audits
+    assert monday.tasks == slack.drafts == []

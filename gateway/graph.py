@@ -31,7 +31,7 @@ class GraphReader:
             fields += ",body"
             headers["Prefer"] = 'outlook.body-content-type="text"'
         response = self._client.get(
-            f"{GRAPH_BASE_URL}/users/{quote(self._mailbox, safe='@')}/messages",
+            f"{GRAPH_BASE_URL}/users/{quote(self._mailbox, safe='@')}/mailFolders/inbox/messages",
             params={"$top": str(limit), "$orderby": "receivedDateTime desc", "$select": fields},
             headers=headers,
         )

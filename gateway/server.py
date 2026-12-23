@@ -119,7 +119,7 @@ def main() -> int:
             store = Store(conn, ACTOR)
             if not store.try_lock():
                 raise Busy
-            return Pipeline(reader, classifier, store, monday, slack, drafter).run()
+            return Pipeline(reader, classifier, store, monday, slack, drafter, settings.mailbox).run()
 
     def audit(event, outcome, message_id=None, details=None):
         with connect() as conn:
