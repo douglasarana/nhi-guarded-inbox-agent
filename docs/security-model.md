@@ -6,14 +6,14 @@ Four independent layers. Each one stops a different attack, so a single failure 
 |---|-------|----------------------|-----------------|
 | 1 | Linux | TR-Main: only `svc-dial-agent` can use the Arc managed identity. It is the sole member of `himds`, has no shell, no sudo and is not in `docker`. | Another local user on TR-Main using the managed identity. |
 | 2 | Azure | Key Vault grants TR-Main's managed identity Key Vault Crypto User on the NHI 1 key only, and Key Vault Secrets User on each gateway secret only. No human has a data role by default. | Stolen code running on another machine. |
-| 3 | Entra and Exchange | Least privilege per NHI. NHI 1 has zero Graph permissions; its only mailbox access is Application Mail.Read via Exchange RBAC for Applications, scoped to the `quotes@` shared mailbox. | A stolen token doing more than its role allows. |
-| 4 | Gateway | Policy enforced in code: requests must carry a valid HMAC signature, boards come from an allowlist and never the JML board, suspected injection goes to human review. | Prompt injection triggering forbidden actions; anyone on the host calling the gateway. |
+| 3 | Entra and Exchange | Least privilege per NHI. NHI 1 has zero Graph permissions; its only mailbox access is Application Mail.Read and Application Mail.Send via Exchange RBAC for Applications, both scoped to the `quotes@` shared mailbox. | A stolen token doing more than its role allows. |
+| 4 | Gateway | Policy enforced in code: requests must carry a valid HMAC signature, boards come from an allowlist and never the JML board, suspected injection goes to human review, no reply is sent without approval by an allowed Slack user. | Prompt injection triggering forbidden actions or mail; anyone on the host calling the gateway. |
 
 ## Credentials
 
 - NHIs authenticate with a certificate whose private key is non-exportable in Key Vault. The gateway signs the client assertion with the Key Vault sign operation.
-- The Monday token, the Slack bot token (`chat:write` only), the HMAC secret shared with n8n and the `dial_gateway` Postgres password are Key Vault secrets, read once at gateway start and kept in memory only.
-- n8n holds no tool credentials. Its only secret is the HMAC key, which can only ask the gateway to process `quotes@`: it cannot choose boards, read mail or get email content back.
+- The Monday token, the Slack bot token (`chat:write` only), the Slack app token (`connections:write`, Socket Mode), the HMAC secret used by the cycle trigger and the `dial_gateway` Postgres password are Key Vault secrets, read once at gateway start and kept in memory only.
+- The cycle runs from a systemd timer (`dial-cycle.timer`) as `svc-dial-agent`, which signs a request to the gateway. The n8n workflow is unpublished; n8n still holds only the HMAC key, which can only ask the gateway to process `quotes@`: it cannot choose boards, read or send mail or get email content back.
 - The Claude API has no API key. The Arc managed identity's Entra token is exchanged through Workload Identity Federation for an Anthropic token scoped to `workspace:inference` that lives 10 minutes. The federation rule only accepts TR-Main's managed identity object ID.
 - `quotes@` is a shared mailbox with no license and no sign-in. Setup: [`infra/exchange-rbac.ps1`](../infra/exchange-rbac.ps1).
 
@@ -91,8 +91,15 @@ On 2026-12-23, with pricing and the sweeper deployed (commit `3dda809`):
 - `needs_review` and any email with `injection_suspected` go to a Slack card for a human, never to Monday. Email fields are sent as Slack `plain_text`, so an email cannot mention anyone or add links. Results dated 2026-12-19 above used Discord, which Slack replaced on 2026-12-21.
 - The email link in Monday and Slack is the Graph `webLink`, used only if it is an `https` URL on `outlook.office365.com` or `outlook.office.com`. It opens only for people with access to `quotes@`; it is never sent to Claude.
 - Message-ID is claimed in Postgres before any action, so reruns create no duplicates. `audit_log` is append-only for the gateway role.
+- One cycle at a time: each run takes a Postgres advisory lock; a second run gets `409 busy`, audited `run_skipped`.
+- Reply drafts: only for external categories without suspected injection. Prices come from code; a draft with any other dollar amount is rejected. See [classification.md](classification.md#reply-drafts).
+- Approval: drafts appear in Slack with Approve and send, Edit, Reject and Escalate. Only Slack user IDs in `[slack] approvers`, in the configured channel, can act; anyone else is audited `decision_denied`. A draft moves out of `pending` once, in a conditional `UPDATE`, so a double click sends once. Edits stay `pending` and still need approval.
+- Send: Graph `reply` on the original message, from `quotes@` only, to the sender stored when the draft was made; a `Reply-To` in the email is ignored. A failed send is `send_failed`, audited `reply_failed`, and never retried automatically.
+- Audit trail per reply: `draft_created` or `draft_failed`, `draft_edited`, `decision` (action and Slack user; the row has the time), `reply_sent` or `reply_failed`.
 
 ## Assumptions
+
+- Slack is trusted to say who clicked: Socket Mode events arrive over a connection opened with the app token, so there is no public URL to forge. A Slack admin who can impersonate the approver can approve.
 
 - Anyone with sudo on TR-Main can run commands as `svc-dial-agent`. Root is trusted; the boundary of layer 1 is who has sudo. `claude` has none.
 - n8n runs with `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` so its Code node can sign requests. Any n8n workflow can read the container environment, which holds only `GATEWAY_HMAC_SECRET`. Only the owner creates workflows, and the UI is reachable only through an SSH tunnel.

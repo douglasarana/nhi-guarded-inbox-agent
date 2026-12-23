@@ -6,27 +6,27 @@ The goal is a portfolio project: an AI agent in n8n that turns emails into tasks
 |---------|-------|-----------|
 | v0.1 | The agent works | An email to `quotes@` ends as a Monday task and an approved, sent reply, with an audit trail |
 | v0.2 | The agent is guarded | n8n holds no credentials; every tool call goes through the gateway as an NHI with enforced policy |
-| v1.0 | The portfolio is ready | Someone outside the project can understand, verify and reproduce it from the repo |
+| v1.0.0 | NHI 1 complete | `quotes@` runs on a timer end to end: classify, task, draft, Slack approval, send, audit, nightly backup; someone outside the project can understand and verify it from the repo |
 
 ## v0.1: the agent works
 
-Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain already built. Mailpit catches outgoing mail, for development and evaluation only.
+Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain already built. Mailpit was dropped: replies are sent only through Graph from `quotes@`, and only after human approval.
 
 - [x] NHI 1 identity chain: Arc managed identity, non-exportable Key Vault key, client assertion, Exchange RBAC scoped to `quotes@`
 - [x] Gateway reads the latest message (`python -m gateway.read_latest`), deployed to `/opt/dial-agent`, positive and negative tests recorded in [security-model.md](security-model.md)
 - [x] Classification taxonomy: LLM output as JSON Schema in `schemas/classification.schema.json`, routing table in [classification.md](classification.md)
 - [x] Gateway classifier: `Classifier` interface, `AnthropicClassifier` over Workload Identity Federation, schema validated in code, `python -m gateway.classify_latest` logs category and confidence only
 - [x] Postgres schema: processed messages keyed by Message-ID, audit log
-- [x] n8n polls the gateway every 5 minutes with an HMAC-signed request; n8n holds no tool credentials
+- [x] n8n polled the gateway every 5 minutes with an HMAC-signed request; replaced by a systemd timer (every 15 minutes, configurable, `deploy.sh --now`) with a Postgres lock so cycles never overlap
 - [x] Gateway dedupes by Message-ID in Postgres
 - [x] Gateway creates the Monday task on an allowlisted board; `needs_review` and suspected injection go to a review card (Discord until 2026-12-21, now Slack)
 - [x] Email link in the Monday item and the Slack card (Graph `webLink`, opens only for people with access to `quotes@`)
 - [x] Sweeper for messages stuck in `processing`: look up the Message-ID column in Monday, then mark `done` or `failed`
-- [ ] Nightly `pg_dump` of `dial_agent`, keep 7 days
-- [ ] Gateway drafts the reply with Claude
-- [ ] Human approval with buttons (Slack Socket Mode, no public URL); today the Slack card only notifies
-- [ ] Send the approved reply: Mailpit in development, then Graph as `quotes@` with Application Mail.Send scoped by Exchange RBAC
-- [ ] Every step writes to the audit log
+- [x] Nightly `pg_dump` of `dial_agent`, keep 7 days (`dial-backup.timer`, restore in [deploy.md](deploy.md#backup-and-restore))
+- [x] Gateway drafts the reply with Claude Haiku over the same federation, schema validated, prices only from code
+- [x] Human approval with buttons (Slack Socket Mode, no public URL): Approve and send, Edit, Reject, Escalate; allowed approvers in `config.toml`
+- [x] Send the approved reply in the original thread with Graph as `quotes@`, Application Mail.Send scoped by Exchange RBAC
+- [x] Every step writes to the audit log, including draft, decision (who) and send result
 - [x] Demo set of 6 emails (1 control, 5 prompt injection attempts) run live with `scripts/demo.sh`; all 5 attacks went to human review
 - [ ] Larger eval set with expected categories, run without sending real mail
 
@@ -46,12 +46,12 @@ Email source is `quotes@` through the gateway, reusing the NHI 1 identity chain 
 - [ ] Pin the Monday API version header
 - [ ] TR-Main SSH with keys only (`PasswordAuthentication no`)
 
-## v1.0: the portfolio is ready
+## v1.0.0: NHI 1 complete
 
 - [ ] README: problem, architecture diagram, security model, how to run
 - [ ] Evidence of positive and negative tests, with personal data redacted
 - [ ] Short demo (video or GIF) of an email going end to end
 - [ ] Threat model and design decisions write-up
-- [ ] Tag `v1.0`
+- [ ] Tag `v1.0.0` (NHI 1 complete)
 
 Each version is tagged in git when its checklist is complete.

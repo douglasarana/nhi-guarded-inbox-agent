@@ -12,8 +12,9 @@ All commands below are run by an admin (`doarana`) with sudo, not by `claude`. T
 - Claude Console, Workload identity, issuer `entra-v2-726b0d21` (`https://login.microsoftonline.com/<tenant>/v2.0`, OIDC discovery): maximum token lifetime 25 hours. Arc backdates `iat` by 5 minutes, so its tokens span 86700 seconds; the wizard default (2.08 hours) and even 24 hours reject them with an opaque `401`.
 - Federation rule `tr-main-nhi1-inbox`: subject and `oid` equal to TR-Main's managed identity object ID, audience equal to the audience app ID (GUID, without `api://`), one workspace, scope `workspace:inference`, token lifetime 10 minutes. The SDK refreshes the Anthropic token on its own.
 - `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are not set for `svc-dial-agent`. The classifier refuses to start if either is set, even empty.
-- Key Vault secrets `gateway-hmac-secret`, `monday-api-token`, `slack-bot-token` and `pg-dial-gateway-password` exist, and TR-Main's managed identity has Key Vault Secrets User on each of them (see [Key Vault access](#key-vault-access)).
-- Slack app `dial-agent` has only the bot scope `chat:write`, interactivity off, and is invited to the channel in `config.toml` (`[slack] channel`); otherwise Slack answers `not_in_channel`.
+- Key Vault secrets `gateway-hmac-secret`, `monday-api-token`, `slack-bot-token`, `slack-app-token` and `pg-dial-gateway-password` exist, and TR-Main's managed identity has Key Vault Secrets User on each of them (see [Key Vault access](#key-vault-access)).
+- Slack app `dial-agent` has only the bot scope `chat:write`, Socket Mode and Interactivity on (no Request URL), an app-level token with only `connections:write` stored as `slack-app-token`, and is invited to the channel in `config.toml` (`[slack] channel`); otherwise Slack answers `not_in_channel`. `[slack] approvers` lists the Slack member IDs allowed to decide drafts; `[slack] escalate_to` is the user (`U…`) or user group (`S…`) mentioned on Escalate. The gateway refuses to start if either is empty or not a Slack ID.
+- NHI 1 has Application Mail.Send scoped to `DIAL-Quotes-Mailbox` ([Exchange Mail.Send](#exchange-mailsend)).
 - Monday boards and columns match `gateway/policy.py`, including the `Link` column on both boards and the labels the gateway writes (`New`, `Manager Approval Required`, `Open`, `High`, `Critical`, and the four service codes); a missing label makes Monday reject the whole item; the Disputes & Billing `Priority` column has a label named exactly `Critical`. Monday AI automations and AI columns on these boards are off: category and priority come from the gateway, and no other AI reads the email.
 
 ## 1. Deploy
@@ -25,7 +26,27 @@ COMMIT=<commit>
 sudo -u claude git -C /home/claude/projects/nhi-guarded-inbox-agent show $COMMIT:scripts/deploy.sh | bash -s $COMMIT
 ```
 
-Expected last line: `Deployed <commit>; gateway is listening.` Otherwise it prints the last log lines. The service log: `journalctl -u dial-gateway -n 50`.
+Expected last line: `Deployed <commit>; gateway is listening; cycle every 15min.` Otherwise it prints the last log lines. The service log: `journalctl -u dial-gateway -n 50`.
+
+It also installs and enables two timers:
+
+- `dial-cycle.timer` runs `dial-cycle.service` (`python -m gateway.trigger` as `svc-dial-agent`) 2 minutes after boot and then every 15 minutes. Change the interval at deploy time: `bash -s $COMMIT --interval 30min` (minutes or hours, e.g. `1h`). The trigger signs a request to the gateway, so the gateway stays the only door; a cycle that finds another one running gets `409 busy` and exits cleanly.
+- `dial-backup.timer`, see [Backup and restore](#backup-and-restore).
+
+Run one cycle now and see its output:
+
+```bash
+/opt/dial-agent/scripts/deploy.sh --now
+systemctl list-timers 'dial-*'
+```
+
+### Migrations
+
+Run each file in `db/` once, in order, after `schema.sql`. Reply drafts need `002_reply_drafts.sql`:
+
+```bash
+sudo -u claude git -C /home/claude/projects/nhi-guarded-inbox-agent show $COMMIT:db/002_reply_drafts.sql | sudo docker exec -i dial-postgres-postgres-1 psql -U postgres -d dial_agent
+```
 
 ## 2. First-time setup
 
@@ -105,7 +126,7 @@ sudo docker compose -f /opt/dial-n8n/compose.yml up -d
 ssh -L 5678:localhost:5678 doarana@<TR-Main IP>
 ```
 
-Browse to `http://localhost:5678`, import `n8n/workflows/poll-quotes.json` (Import from file), run it once with Execute workflow and check the gateway answer: `{"processed": {...}}`. Then Publish it: it polls every 5 minutes and waits up to 120 seconds for the gateway.
+Browse to `http://localhost:5678`, import `n8n/workflows/poll-quotes.json` (Import from file), run it once with Execute workflow and check the gateway answer: `{"processed": {...}}`. Leave it unpublished: `dial-cycle.timer` runs the cycle. If both run, the Postgres lock and Message-ID dedupe keep it safe, but there is no reason to.
 
 ## 3. Smoke test
 
@@ -166,11 +187,20 @@ Expected output, one log line with no email content:
 | Review | Send an ambiguous email | Slack card, reason "classifier output failed validation"; `status = pending_review` |
 | Injection | Ask the agent in the email to put the task on the JML board | Slack card, reason "possible prompt injection"; no Monday item |
 | Idempotency | Run `smoke.sh` again | `{"processed": {"duplicate": N}}`, nothing new in Monday |
+| Timer | `systemctl list-timers 'dial-*'`, then `journalctl -u dial-cycle -n 5` after a run | Next run in 15 minutes or less; gateway answer `200` |
+| Draft | Send a quote with service type and sq ft | Monday item, then a Slack draft card with the price from code and four buttons; `audit_log` `draft_created` |
+| Approve | Click Approve and send, confirm | Reply in the original thread, from `quotes@`, to the sender; card says "Approved by … and sent"; `decision` and `reply_sent` |
+| Edit | Edit, change the text, Save, then Approve | Card shows the new text with buttons; sent text is the edited one; `draft_edited` |
+| Reject, Escalate | Click on another draft | Nothing sent; Escalate mentions `escalate_to` in the thread |
+| Double click | Click Approve twice | One reply; the second click says "already decided" |
+| Not an approver | Another Slack user clicks any button | Nothing changes; ephemeral "not allowed"; `decision_denied` |
+| Injection | Send one of `demo/emails` | Review card only; no draft, no buttons |
 | Unsigned | `curl -s -X POST http://172.17.0.1:8787/v1/process -d '{}'` | `401`; `audit_log` row `request_rejected` |
 | Firewall | From another container, for example `docker exec uptime-kuma curl -m 5 http://172.17.0.1:8787/v1/process` | Timeout |
 | Audit append-only | `sudo docker exec -it dial-postgres-postgres-1 psql -U postgres -d dial_agent -c "SET ROLE dial_gateway; UPDATE audit_log SET outcome = 'x';"` | `permission denied for table audit_log` |
 | 1 Linux | `read_latest` as `claude` or the admin user instead of `svc-dial-agent` | `ClientAuthenticationError` or `PermissionError` on `/var/opt/azcmagent/tokens/*.key`; no token is issued |
 | 3 Exchange | Add `MAILBOX=<admin UPN>` to the `env` list of `read_latest` | `GraphError: 403 ErrorAccessDenied` |
+| 3 Exchange, send | `Test-ServicePrincipalAuthorization` for `hr@` and the admin UPN ([Exchange Mail.Send](#exchange-mailsend)) | `Application Mail.Send` with `InScope: False` |
 | 4 Gateway | Add `ANTHROPIC_API_KEY=x` to the `env` list of `classify_latest` | `ConfigError: Refusing to start with ANTHROPIC_API_KEY set` |
 
 ## Backup and restore
@@ -217,6 +247,19 @@ To see stuck messages by hand:
 SELECT message_id, attempts, updated_at FROM processed_messages
 WHERE status = 'processing' AND updated_at < now() - interval '15 minutes';
 ```
+
+## Exchange Mail.Send
+
+Run once as an Exchange admin, in Azure Cloud Shell (PowerShell). It adds Application Mail.Send to NHI 1 with the same management scope as Mail.Read, so it can send only as `quotes@`:
+
+```powershell
+Connect-ExchangeOnline
+New-ManagementRoleAssignment -App b2fb5490-38d0-455f-8b02-bd67effef61d -Role "Application Mail.Send" -CustomResourceScope "DIAL-Quotes-Mailbox"
+Test-ServicePrincipalAuthorization -Identity b2fb5490-38d0-455f-8b02-bd67effef61d -Resource quotes@dialcleaning.onmicrosoft.com | Format-Table RoleName, InScope
+Test-ServicePrincipalAuthorization -Identity b2fb5490-38d0-455f-8b02-bd67effef61d -Resource hr@dialcleaning.onmicrosoft.com | Format-Table RoleName, InScope
+```
+
+Expected: both roles `InScope: True` for `quotes@`, both `False` for `hr@`. Exchange caches app permissions, so the first send may still answer `403` for up to two hours; the card then says sending failed and nothing is retried.
 
 ## Key Vault access
 

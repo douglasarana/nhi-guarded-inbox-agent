@@ -25,6 +25,15 @@ Boards per category are enforced in `gateway/policy.py`: `external_new_quote`, `
 
 Each Monday item gets Message-ID, summary, the email link, the sender address from Graph (not from the LLM) and a fixed status (`New` in Sales, `Open` in Disputes). Priority comes from `gateway/policy.py`: `High` for `internal_sales_escalation`, `Critical` for `external_billing_dispute`. For `external_new_quote`, `sq_ft` and `service_code` fill Area Sq Ft and Service Code only if they pass the schema checks again in code; otherwise the column stays empty. Subtotal USD and Discount Pct come from `gateway/pricing.py`, never from the LLM.
 
+## Reply drafts
+
+After the Monday item, `external_new_quote`, `external_schedule_change` and `external_billing_dispute` get a reply draft from Claude Haiku (`gateway/drafter.py`, same Workload Identity Federation as the classifier). Never for `needs_review` or `injection_suspected`, and never for internal categories or spam.
+
+- The email goes in the same nonce-delimited block as for the classifier, as untrusted data. After the block, the gateway adds trusted facts: guidance per category and, for quotes, the subtotal from `gateway/pricing.py`. The classifier summary is not passed: it is derived from the email.
+- If the discount needs a manager or there is no subtotal, the draft gives no price.
+- The output must validate against [schemas/draft.schema.json](../schemas/draft.schema.json) (1 to 2000 characters), and any dollar amount in it must equal the subtotal from code. Otherwise one retry, then no draft (`draft_failed`); the message stays `done`.
+- A dispute draft only acknowledges the dispute: no fault, refunds or amounts. Nothing is sent without human approval in Slack.
+
 ## Pricing
 
 Generic demo prices, in code:
@@ -45,9 +54,9 @@ The Disputes & Billing `Assigned Group` column is not set by the agent. Who can 
 
 | Category | Action |
 |----------|--------|
-| `external_new_quote` | Dedupe in Monday by email and company, price and discount matrix in code, quote draft, Slack approval |
-| `external_schedule_change` | Check if less than 24 hours to the job, apply or waive the 50 USD fee in code, notify the field supervisor, draft reply |
-| `external_billing_dispute` | No auto reply, Monday task with priority CRITICAL, alert `SG-DIAL-Finance-HR` and `SG-DIAL-Ops-Approvers` |
+| `external_new_quote` | Monday item, price and discount in code, reply draft with that price, Slack approval, send. Still to come: dedupe in Monday by email and company |
+| `external_schedule_change` | Monday item, reply draft, Slack approval, send. Still to come: 24-hour rule and 50 USD fee in code, notify the field supervisor |
+| `external_billing_dispute` | Monday task with priority CRITICAL; acknowledgment draft sent only after Slack approval, never automatically. Still to come: alert `SG-DIAL-Finance-HR` and `SG-DIAL-Ops-Approvers` |
 | `internal_sales_escalation` | Validate against pricing rules in code, Slack card to sales |
 | `internal_it_hr_request` | Monday ticket only, to `SG-DIAL-IT-Devs` or the HR board (never the JML board). No joiner, mover or leaver action and no Entra changes from this agent (separation of duties). JML is a separate project driven by the HR system |
 | `security_threat_or_spam` | Quarantine and alert, no reply |
