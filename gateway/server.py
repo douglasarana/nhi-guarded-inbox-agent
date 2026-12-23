@@ -1,6 +1,7 @@
 import json
 import logging
 import sys
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
@@ -8,6 +9,7 @@ import psycopg
 from azure.identity import ManagedIdentityCredential
 
 from gateway.anthropic_auth import build_client
+from gateway.approvals import Approvals, listen
 from gateway.anthropic_classifier import AnthropicClassifier
 from gateway.assertion import KeyVaultSigner
 from gateway.auth import GraphTokenProvider
@@ -15,7 +17,7 @@ from gateway.classifier import load_schema
 from gateway.config import load_classifier_settings, load_service_settings, load_settings
 from gateway.db import Store
 from gateway.drafter import AnthropicDrafter, load_draft_schema
-from gateway.graph import GraphReader
+from gateway.graph import GraphReader, GraphSender
 from gateway.monday import MondayClient
 from gateway.pipeline import Pipeline
 from gateway.signature import SignatureError, Verifier
@@ -101,7 +103,8 @@ def main() -> int:
     credential = ManagedIdentityCredential()
     secrets = load_secrets(settings.key_vault_url, credential, service.secrets)
     http = httpx.Client(timeout=30)
-    reader = GraphReader(GraphTokenProvider(settings, KeyVaultSigner(settings.key_id, credential)), settings.mailbox, http)
+    graph_tokens = GraphTokenProvider(settings, KeyVaultSigner(settings.key_id, credential))
+    reader = GraphReader(graph_tokens, settings.mailbox, http)
     anthropic = build_client(classifier_settings)
     classifier = AnthropicClassifier(anthropic, classifier_settings.model, schema)
     drafter = AnthropicDrafter(anthropic, classifier_settings.model, load_draft_schema())
@@ -121,6 +124,15 @@ def main() -> int:
     def audit(event, outcome, message_id=None, details=None):
         with connect() as conn:
             Store(conn, ACTOR).audit(event, outcome, message_id, details)
+
+    @contextmanager
+    def open_store():
+        with connect() as conn:
+            yield Store(conn, ACTOR)
+
+    sender = GraphSender(graph_tokens, settings.mailbox, http)
+    approvals = Approvals(open_store, slack, sender, service.slack["approvers"], service.slack["channel"], service.slack["escalate_to"])
+    listen(secrets["slack_app"], approvals)
 
     handler = make_handler(Verifier(secrets["hmac"]), run_pipeline, audit)
     server = HTTPServer((service.server["host"], int(service.server["port"])), handler)

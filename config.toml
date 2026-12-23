@@ -26,8 +26,8 @@ user = "dial_gateway"
 
 [slack]
 channel = "C0D02E0HCEL"
-approvers = []
-escalate_to = ""
+approvers = ["U0CUMSXGBPC"]
+escalate_to = "U0CUMSXGBPC"
 
 [secrets]
 hmac = "gateway-hmac-secret"
