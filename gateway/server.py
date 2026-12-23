@@ -14,6 +14,7 @@ from gateway.auth import GraphTokenProvider
 from gateway.classifier import load_schema
 from gateway.config import load_classifier_settings, load_service_settings, load_settings
 from gateway.db import Store
+from gateway.drafter import AnthropicDrafter, load_draft_schema
 from gateway.graph import GraphReader
 from gateway.monday import MondayClient
 from gateway.pipeline import Pipeline
@@ -101,7 +102,9 @@ def main() -> int:
     secrets = load_secrets(settings.key_vault_url, credential, service.secrets)
     http = httpx.Client(timeout=30)
     reader = GraphReader(GraphTokenProvider(settings, KeyVaultSigner(settings.key_id, credential)), settings.mailbox, http)
-    classifier = AnthropicClassifier(build_client(classifier_settings), classifier_settings.model, schema)
+    anthropic = build_client(classifier_settings)
+    classifier = AnthropicClassifier(anthropic, classifier_settings.model, schema)
+    drafter = AnthropicDrafter(anthropic, classifier_settings.model, load_draft_schema())
     monday = MondayClient(secrets["monday"], http)
     slack = SlackNotifier(secrets["slack"], service.slack["channel"], http)
 
@@ -113,7 +116,7 @@ def main() -> int:
             store = Store(conn, ACTOR)
             if not store.try_lock():
                 raise Busy
-            return Pipeline(reader, classifier, store, monday, slack).run()
+            return Pipeline(reader, classifier, store, monday, slack, drafter).run()
 
     def audit(event, outcome, message_id=None, details=None):
         with connect() as conn:

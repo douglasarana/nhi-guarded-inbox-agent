@@ -2,6 +2,7 @@ import logging
 from collections import Counter
 
 from gateway.classifier import NEEDS_REVIEW
+from gateway.drafter import DRAFT_CATEGORIES
 from gateway.graph import GraphError
 from gateway.monday import MondayError
 from gateway.policy import PolicyError, route
@@ -17,12 +18,13 @@ log = logging.getLogger("gateway.pipeline")
 
 
 class Pipeline:
-    def __init__(self, reader, classifier, store, monday, slack):
+    def __init__(self, reader, classifier, store, monday, slack, drafter):
         self._reader = reader
         self._classifier = classifier
         self._store = store
         self._monday = monday
         self._slack = slack
+        self._drafter = drafter
 
     def run(self) -> dict:
         counts = Counter(self._sweep(message_id) for message_id in self._store.stuck(STUCK_MINUTES))
@@ -86,4 +88,18 @@ class Pipeline:
         item_id = self._monday.create_task(board_key, message, result)
         self._store.finish(message_id, "done", category, board_key, item_id)
         self._store.audit("task_created", "ok", message_id, {"board": board_key, "item_id": item_id})
+        if category in DRAFT_CATEGORIES:
+            self._draft(message_id, message, result)
         return "done"
+
+    def _draft(self, message_id: str, message: dict, result: dict) -> None:
+        try:
+            body = self._drafter.draft(message, result)
+        except Exception as exc:
+            self._store.audit("draft_failed", "error", message_id, {"error": type(exc).__name__})
+            log.warning("draft failed message_id=%s error=%s", message_id[:200], type(exc).__name__)
+            return
+        if body is None:
+            self._store.audit("draft_failed", "invalid", message_id)
+            return
+        self._store.audit("draft_created", "ok", message_id, {"length": len(body)})

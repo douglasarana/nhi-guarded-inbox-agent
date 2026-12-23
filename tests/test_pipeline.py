@@ -70,6 +70,18 @@ class FakeSlack:
         self.cards.append((message["internetMessageId"], reason))
 
 
+class FakeDrafter:
+    def __init__(self, outcome="Thanks, DIAL Cleaning team"):
+        self.outcome = outcome
+        self.calls = []
+
+    def draft(self, message, result):
+        self.calls.append(message["internetMessageId"])
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
 def message(message_id):
     return {"internetMessageId": message_id, "subject": "s", "receivedDateTime": "2026-12-18T10:00:00Z"}
 
@@ -78,12 +90,12 @@ def result(category, injection=False):
     return {"category": category, "confidence": 0.9, "summary": "x", "injection_suspected": injection}
 
 
-def run(messages, results, store=None, monday=None):
+def run(messages, results, store=None, monday=None, drafter=None):
     store = store or FakeStore()
     monday = monday or FakeMonday()
     slack = FakeSlack()
     reader = FakeReader(messages)
-    counts = Pipeline(reader, FakeClassifier(results), store, monday, slack).run()
+    counts = Pipeline(reader, FakeClassifier(results), store, monday, slack, drafter or FakeDrafter()).run()
     return counts, store, monday, slack, reader
 
 
@@ -153,3 +165,26 @@ def test_sweep_settles_stuck_messages_before_reading_mail():
         "<lost>": ("failed", None, None, None),
     }
     assert ("sweep_failed", "error", "<down>") in store.audits
+
+
+def test_drafts_only_external_categories_without_injection():
+    messages = [message(m) for m in ("<q>", "<esc>", "<inj>", "<r>")]
+    results = {
+        "<q>": result("external_new_quote"),
+        "<esc>": result("internal_sales_escalation"),
+        "<inj>": result("external_new_quote", injection=True),
+        "<r>": {"category": "needs_review", "confidence": 0.0},
+    }
+    drafter = FakeDrafter()
+    _, store, _, _, _ = run(messages, results, drafter=drafter)
+    assert drafter.calls == ["<q>"]
+    assert ("draft_created", "ok", "<q>") in store.audits
+
+
+def test_draft_failure_keeps_message_done():
+    for outcome, audit in ((RuntimeError("email body text"), ("draft_failed", "error", "<q>")), (None, ("draft_failed", "invalid", "<q>"))):
+        counts, store, monday, _, _ = run([message("<q>")], {"<q>": result("external_new_quote")}, drafter=FakeDrafter(outcome))
+        assert counts == {"done": 1}
+        assert store.finished["<q>"][0] == "done"
+        assert monday.tasks == [("sales_quotes", "<q>")]
+        assert audit in store.audits
