@@ -40,6 +40,22 @@ class GraphReader:
         return list(reversed(response.json().get("value", [])))
 
 
+class GraphSender:
+    def __init__(self, token_provider: TokenProvider, mailbox: str, client: httpx.Client):
+        self._token_provider = token_provider
+        self._mailbox = mailbox
+        self._client = client
+
+    def reply(self, graph_id: str, to_address: str, body: str) -> None:
+        response = self._client.post(
+            f"{GRAPH_BASE_URL}/users/{quote(self._mailbox, safe='@')}/messages/{quote(graph_id, safe='')}/reply",
+            json={"message": {"toRecipients": [{"emailAddress": {"address": to_address}}]}, "comment": body},
+            headers={"Authorization": f"Bearer {self._token_provider.get_token()}"},
+        )
+        if response.is_error:
+            raise GraphError(_describe_error(response))
+
+
 def _describe_error(response: httpx.Response) -> str:
     try:
         error = response.json().get("error", {})

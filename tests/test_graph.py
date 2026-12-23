@@ -1,7 +1,9 @@
 import httpx
 import pytest
 
-from gateway.graph import GraphError, GraphReader
+import json
+
+from gateway.graph import GraphError, GraphReader, GraphSender
 
 
 class FakeTokenProvider:
@@ -75,3 +77,27 @@ def test_recent_messages_returns_oldest_first():
     assert _reader(handler).recent_messages(10, include_body=True) == [oldest, newest]
     assert seen[0].url.params["$top"] == "10"
     assert seen[0].url.params["$select"].endswith(",body")
+
+
+def test_reply_goes_to_the_stored_sender_from_quotes_mailbox():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(202)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    GraphSender(FakeTokenProvider(), "quotes@dialcleaning.onmicrosoft.com", client).reply("AAMk/a+b=", "ana@acme.example", "Hi")
+    request = seen[0]
+    assert request.method == "POST"
+    assert request.url.raw_path == b"/v1.0/users/quotes@dialcleaning.onmicrosoft.com/messages/AAMk%2Fa%2Bb%3D/reply"
+    assert json.loads(request.content) == {
+        "message": {"toRecipients": [{"emailAddress": {"address": "ana@acme.example"}}]},
+        "comment": "Hi",
+    }
+
+
+def test_reply_error_raises_graph_error():
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403, json={"error": {"code": "ErrorAccessDenied"}})))
+    with pytest.raises(GraphError, match="403 ErrorAccessDenied"):
+        GraphSender(FakeTokenProvider(), "quotes@x", client).reply("id", "a@b", "Hi")
