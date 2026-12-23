@@ -28,6 +28,9 @@ WHERE status = 'processing' AND updated_at < now() - make_interval(mins => %s)
 ORDER BY updated_at
 """
 
+LOCK_SQL = "SELECT pg_try_advisory_lock(%s)"
+CYCLE_LOCK_ID = 8787
+
 FINAL_STATUSES = ("done", "pending_review", "skipped", "failed")
 
 
@@ -40,6 +43,11 @@ class Store:
         with self._conn.cursor() as cur:
             cur.execute(CLAIM_SQL, (message_id, received_at, MAX_ATTEMPTS))
             return cur.fetchone() is not None
+
+    def try_lock(self) -> bool:
+        with self._conn.cursor() as cur:
+            cur.execute(LOCK_SQL, (CYCLE_LOCK_ID,))
+            return bool(cur.fetchone()[0])
 
     def stuck(self, minutes: int) -> list[str]:
         with self._conn.cursor() as cur:

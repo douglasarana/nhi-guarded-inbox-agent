@@ -10,6 +10,7 @@ from gateway.signature import sign
 from gateway.vault import load_secrets
 
 TIMEOUT_SECONDS = 180
+BUSY = 409
 
 
 def main() -> int:
@@ -27,7 +28,7 @@ def main() -> int:
     url = f"http://{service.server['host']}:{service.server['port']}{PROCESS_PATH}"
     response = httpx.post(url, content=body, headers=headers, timeout=TIMEOUT_SECONDS)
     print(response.status_code, response.text)
-    return 0 if response.is_success else 1
+    return 0 if response.is_success or response.status_code == BUSY else 1
 
 
 if __name__ == "__main__":

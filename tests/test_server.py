@@ -5,7 +5,7 @@ from http.server import HTTPServer
 import httpx
 import pytest
 
-from gateway.server import PROCESS_PATH, make_handler
+from gateway.server import PROCESS_PATH, Busy, make_handler
 from gateway.signature import Verifier, sign
 
 SECRET = "test-secret"
@@ -13,9 +13,11 @@ SECRET = "test-secret"
 
 @pytest.fixture
 def gateway():
-    state = {"audits": [], "runs": 0, "fail": False}
+    state = {"audits": [], "runs": 0, "fail": False, "busy": False}
 
     def run_pipeline():
+        if state["busy"]:
+            raise Busy
         state["runs"] += 1
         if state["fail"]:
             raise RuntimeError("boom")
@@ -82,3 +84,12 @@ def test_pipeline_error_returns_502_without_details(gateway):
     response = client.post(PROCESS_PATH, content=b"{}", headers=signed())
     assert response.status_code == 502
     assert response.json() == {"error": "pipeline_failed"}
+
+
+def test_busy_cycle_returns_409_and_is_audited(gateway):
+    client, state = gateway
+    state["busy"] = True
+    response = client.post(PROCESS_PATH, content=b"{}", headers=signed())
+    assert response.status_code == 409
+    assert state["runs"] == 0
+    assert state["audits"] == [("run_skipped", "busy", "cycle already running")]

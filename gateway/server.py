@@ -29,6 +29,10 @@ ACTOR = "nhi1-quotes"
 log = logging.getLogger("gateway.server")
 
 
+class Busy(Exception):
+    pass
+
+
 def make_handler(verifier: Verifier, run_pipeline, audit):
     class Handler(BaseHTTPRequestHandler):
         server_version = "dial-gateway"
@@ -58,6 +62,9 @@ def make_handler(verifier: Verifier, run_pipeline, audit):
                 return self._reply(401, {"error": "unauthorized"})
             try:
                 counts = run_pipeline()
+            except Busy:
+                audit("run_skipped", "busy", None, {"reason": "cycle already running"})
+                return self._reply(409, {"error": "busy"})
             except Exception as exc:
                 log.error("pipeline failed error=%s", type(exc).__name__)
                 return self._reply(502, {"error": "pipeline_failed"})
@@ -103,7 +110,10 @@ def main() -> int:
 
     def run_pipeline():
         with connect() as conn:
-            return Pipeline(reader, classifier, Store(conn, ACTOR), monday, slack).run()
+            store = Store(conn, ACTOR)
+            if not store.try_lock():
+                raise Busy
+            return Pipeline(reader, classifier, store, monday, slack).run()
 
     def audit(event, outcome, message_id=None, details=None):
         with connect() as conn:
