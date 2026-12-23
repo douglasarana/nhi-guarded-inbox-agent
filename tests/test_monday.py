@@ -71,7 +71,18 @@ def test_new_quote_fills_details():
         "text_mm9xz575": "jane@maple.example",
         "numeric_mm9xw4p8": "1800",
         "dropdown_mm9xp9x4": {"labels": ["RES-STD"]},
+        "numeric_mm9x4enq": "0",
+        "numeric_mm9x3vcr": "216.00",
     }
+
+
+def test_large_discount_waits_for_manager():
+    details = {**DETAILS, "requested_discount_pct": 40}
+    values = _values("sales_quotes", MESSAGE, {"category": "external_new_quote", "details": details})
+
+    assert values["color_mm9xds9"] == {"label": "Manager Approval Required"}
+    assert values["numeric_mm9x4enq"] == "0"
+    assert values["numeric_mm9x3vcr"] == "216.00"
 
 
 def test_sales_escalation_is_high_priority():

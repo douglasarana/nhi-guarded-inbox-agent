@@ -11,9 +11,12 @@ BOARDS = {
         "link": "link_mma6ez9",
         "sender": "text_mm9xz575",
         "status": ("color_mm9xds9", "New"),
+        "approval_status": "Manager Approval Required",
         "priority": ("color_mm9xypzc", {"internal_sales_escalation": "High"}),
         "sq_ft": "numeric_mm9xw4p8",
         "service_code": "dropdown_mm9xp9x4",
+        "discount_pct": "numeric_mm9x4enq",
+        "subtotal": "numeric_mm9x3vcr",
     },
     DISPUTES_BILLING: {
         "id": 18443555766,
@@ -27,8 +30,6 @@ BOARDS = {
 }
 
 JML_BOARD_ID = 18443555773
-
-SERVICE_CODES = {"RES-STD", "RES-DEEP", "COM-OFF", "COM-POST"}
 
 EMAIL_LINK_HOSTS = {"outlook.office365.com", "outlook.office.com"}
 

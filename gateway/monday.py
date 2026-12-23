@@ -2,13 +2,13 @@ import json
 
 import httpx
 
-from gateway.policy import SERVICE_CODES, allowed_board, email_link
+from gateway.policy import allowed_board, email_link
+from gateway.pricing import RATES, price, valid_sq_ft
 from gateway.read_latest import printable
 
 MONDAY_URL = "https://api.monday.com/v2"
 MAX_NAME_LENGTH = 255
 MAX_EMAIL_LENGTH = 254
-MAX_SQ_FT = 10_000_000
 MAX_ERROR_LENGTH = 300
 
 CREATE_ITEM = (
@@ -42,12 +42,20 @@ def column_values(board: dict, message: dict, result: dict) -> dict:
     if "@" in sender and " " not in sender and len(sender) <= MAX_EMAIL_LENGTH:
         values[board["sender"]] = sender
     details = result.get("details") or {}
-    sq_ft = details.get("sq_ft")
-    if "sq_ft" in board and type(sq_ft) is int and 0 < sq_ft <= MAX_SQ_FT:
+    sq_ft = valid_sq_ft(details.get("sq_ft"))
+    if "sq_ft" in board and sq_ft:
         values[board["sq_ft"]] = str(sq_ft)
     service_code = details.get("service_code")
-    if "service_code" in board and service_code in SERVICE_CODES:
+    if "service_code" in board and service_code in RATES:
         values[board["service_code"]] = {"labels": [service_code]}
+    if "subtotal" in board and result["category"] == "external_new_quote":
+        quote = price(details)
+        if quote.needs_approval:
+            values[status_column] = {"label": board["approval_status"]}
+        if quote.subtotal is not None or quote.needs_approval:
+            values[board["discount_pct"]] = format(quote.discount_pct, "f")
+        if quote.subtotal is not None:
+            values[board["subtotal"]] = format(quote.subtotal, "f")
     return values
 
 
