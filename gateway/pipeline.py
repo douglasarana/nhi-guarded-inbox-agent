@@ -100,7 +100,9 @@ class Pipeline:
         try:
             body = self._drafter.draft(message, result)
             if body is not None:
-                self._store.save_draft(message_id, message["id"], to_address, printable(message.get("subject")), body)
+                draft = {"to_address": to_address, "subject": printable(message.get("subject")), "body": body}
+                self._store.save_draft(message_id, message["id"], **draft)
+                self._store.set_slack_ts(message_id, self._slack.draft_card(message_id, draft, message.get("webLink")))
         except Exception as exc:
             self._store.audit("draft_failed", "error", message_id, {"error": type(exc).__name__})
             log.warning("draft failed message_id=%s error=%s", message_id[:200], type(exc).__name__)

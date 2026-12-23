@@ -47,6 +47,9 @@ class FakeStore:
     def save_draft(self, message_id, graph_id, to_address, subject, body):
         self.drafts[message_id] = (graph_id, to_address, subject, body)
 
+    def set_slack_ts(self, message_id, ts):
+        self.drafts[message_id] += (ts,)
+
 
 class FakeMonday:
     def __init__(self, fail=None, items=None):
@@ -69,6 +72,11 @@ class FakeMonday:
 class FakeSlack:
     def __init__(self):
         self.cards = []
+        self.drafts = []
+
+    def draft_card(self, message_id, draft, web_link=None):
+        self.drafts.append(message_id)
+        return "171.001"
 
     def needs_review(self, message, reason):
         self.cards.append((message["internetMessageId"], reason))
@@ -186,10 +194,11 @@ def test_drafts_only_external_categories_without_injection():
         "<r>": {"category": "needs_review", "confidence": 0.0},
     }
     drafter = FakeDrafter()
-    _, store, _, _, _ = run(messages, results, drafter=drafter)
+    _, store, _, slack, _ = run(messages, results, drafter=drafter)
     assert drafter.calls == ["<q>"]
     assert ("draft_created", "ok", "<q>") in store.audits
-    assert store.drafts == {"<q>": ("graph-<q>", "ana@acme.example", "s", "Thanks, DIAL Cleaning team")}
+    assert store.drafts == {"<q>": ("graph-<q>", "ana@acme.example", "s", "Thanks, DIAL Cleaning team", "171.001")}
+    assert slack.drafts == ["<q>"]
 
 
 def test_no_draft_without_graph_id_or_sender():
