@@ -2,7 +2,8 @@ import json
 from decimal import Decimal
 from types import SimpleNamespace
 
-from gateway.drafter import AnthropicDrafter, amount_errors, facts, load_draft_schema
+from gateway.drafter import SERVICES, AnthropicDrafter, amount_errors, facts, load_draft_schema
+from gateway.pricing import RATES
 
 EMAIL = {
     "internetMessageId": "<abc@example.com>",
@@ -67,3 +68,16 @@ def test_retry_can_fix_the_draft():
     drafter, _ = make([response("not json"), response({"body": "We will confirm the new date. DIAL Cleaning team"})])
     result = {"category": "external_schedule_change"}
     assert drafter.draft(EMAIL, result) == "We will confirm the new date. DIAL Cleaning team"
+
+
+def test_quote_facts_name_the_covered_service_and_refuse_others():
+    text, subtotal = facts("external_new_quote", {"details": {**DETAILS, "service_code": "RES-STD", "sq_ft": 3000, "has_pets": True}})
+    assert subtotal == Decimal("385.00")
+    assert "covers only standard home cleaning of 3,000 sq ft, including the 25 USD pet surcharge" in text
+    assert "pool" in text and "do not accept, price or promise it" in text
+    dispute, _ = facts("external_billing_dispute", {})
+    assert "We offer only these services" in dispute
+
+
+def test_every_priced_service_has_a_name():
+    assert set(SERVICES) == set(RATES)

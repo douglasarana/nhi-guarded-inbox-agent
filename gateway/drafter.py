@@ -8,7 +8,7 @@ from anthropic import transform_schema
 from jsonschema import Draft202012Validator
 
 from gateway.anthropic_classifier import render_email
-from gateway.pricing import price
+from gateway.pricing import PET_SURCHARGE, price, valid_sq_ft
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "draft.schema.json"
 MAX_TOKENS = 4096
@@ -27,6 +27,17 @@ GUIDANCE = {
     ),
 }
 DRAFT_CATEGORIES = frozenset(GUIDANCE)
+SERVICES = {
+    "RES-STD": "standard home cleaning",
+    "RES-DEEP": "deep home cleaning",
+    "COM-OFF": "office cleaning",
+    "COM-POST": "post-construction cleaning",
+}
+OFFER = (
+    f"We offer only these services: {', '.join(SERVICES.values())}. If the customer asks for anything else "
+    "(for example pool, window, carpet or yard work), do not accept, price or promise it; say the team will "
+    "confirm whether we can help with it."
+)
 
 SYSTEM_PROMPT = """You draft a reply from the DIAL Cleaning team at quotes@ to one customer email. A person reviews and approves every draft before it is sent.
 
@@ -54,12 +65,17 @@ def facts(category: str, result: dict) -> tuple[str, Decimal | None]:
             lines.append("There are not enough details to price it. Do not give any price; ask for the service type and the square footage.")
         else:
             subtotal = quote.subtotal
+            details = result["details"]
+            covered = f"{SERVICES[details['service_code']]} of {valid_sq_ft(details['sq_ft']):,} sq ft"
+            if details.get("has_pets") is True:
+                covered += f", including the {PET_SURCHARGE} USD pet surcharge"
             lines.append(
-                f"Estimated subtotal: ${subtotal} USD, with a {quote.discount_pct}% discount applied. "
-                "Give exactly this amount and say it is an estimate until the team confirms it."
+                f"Estimated subtotal: ${subtotal} USD, with a {quote.discount_pct}% discount applied. It covers only "
+                f"{covered}. Give exactly this amount, say what it covers, and say it is an estimate until the team confirms it."
             )
     else:
         lines.append("Do not give any amount.")
+    lines.append(OFFER)
     return "\n".join(lines), subtotal
 
 

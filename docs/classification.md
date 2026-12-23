@@ -31,6 +31,7 @@ After the Monday item, `external_new_quote`, `external_schedule_change` and `ext
 
 - The email goes in the same nonce-delimited block as for the classifier, as untrusted data. After the block, the gateway adds trusted facts: guidance per category and, for quotes, the subtotal from `gateway/pricing.py`. The classifier summary is not passed: it is derived from the email.
 - If the discount needs a manager or there is no subtotal, the draft gives no price.
+- With a subtotal, the facts name what it covers (service, sq ft, pet surcharge). Every draft gets the list of services we offer; anything else the customer asks for (a pool, windows) is neither accepted nor priced, only passed to the team.
 - The output must validate against [schemas/draft.schema.json](../schemas/draft.schema.json) (1 to 2000 characters), and any dollar amount in it must equal the subtotal from code. Otherwise one retry, then no draft (`draft_failed`); the message stays `done`.
 - A dispute draft only acknowledges the dispute: no fault, refunds or amounts. Nothing is sent without human approval in Slack.
 
