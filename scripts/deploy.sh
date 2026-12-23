@@ -41,7 +41,7 @@ if sudo -u svc-dial-agent test -w "$TARGET/gateway" || sudo -u svc-dial-agent te
   exit 1
 fi
 
-for unit in dial-gateway.service dial-cycle.service; do
+for unit in dial-gateway.service dial-cycle.service dial-backup.service dial-backup.timer; do
   repo show "$COMMIT:infra/$unit" | sudo tee "$UNITS/$unit" > /dev/null
 done
 repo show "$COMMIT:infra/dial-cycle.timer" | sed "s/^OnUnitActiveSec=.*/OnUnitActiveSec=$INTERVAL/" | sudo tee "$UNITS/dial-cycle.timer" > /dev/null
@@ -52,8 +52,8 @@ sudo systemctl restart dial-gateway
 
 for _ in $(seq 30); do
   if sudo journalctl -u dial-gateway --since "$since" --no-pager | grep -q "listening on"; then
-    sudo systemctl enable -q dial-cycle.timer
-    sudo systemctl restart dial-cycle.timer
+    sudo systemctl enable -q dial-cycle.timer dial-backup.timer
+    sudo systemctl restart dial-cycle.timer dial-backup.timer
     echo "Deployed $(repo rev-parse --short "$COMMIT"); gateway is listening; cycle every $INTERVAL."
     exit 0
   fi

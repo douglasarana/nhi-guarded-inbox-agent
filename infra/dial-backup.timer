@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the dial_agent pg_dump every night
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

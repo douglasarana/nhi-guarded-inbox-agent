@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly pg_dump of dial_agent
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dial-agent/scripts/backup.sh
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
